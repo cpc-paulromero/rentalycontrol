@@ -1,5 +1,5 @@
 // El prefijo evita tocar la caché de otras apps del mismo dominio
-const PRE='rentaly-',CACHE=PRE+'a3d10eab';
+const PRE='rentaly-',CACHE=PRE+'c458d4f6';
 const FILES=["./", "index.html", "manifest.webmanifest", "logo-simbolo.png", "logo-nombre.png", "rentaly-icon-180.png", "rentaly-icon-192.png", "rentaly-icon-512.png"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith(PRE)&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));

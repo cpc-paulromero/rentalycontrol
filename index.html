@@ -37,6 +37,13 @@ dialog{border:1px solid var(--green);border-radius:14px;background:var(--card);c
 #msg{position:fixed;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;background:var(--green);color:#142d4c;padding:12px;border-radius:10px;font-weight:600;z-index:5}[hidden]{display:none!important}
 h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:var(--mut)}.chips{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}.chips button{border-color:var(--green);border-radius:99px;min-height:44px;font-size:13px;font-weight:400;overflow-wrap:anywhere}
 .brand img{display:block;height:auto}.brand .nombre{height:48px;width:auto;max-width:calc(100% - 70px);object-fit:contain}#kpis .k:nth-child(3),#kpis .k:nth-child(4),#kpis .k:nth-child(2){border-top-color:var(--teal)}#kpis .k:nth-child(n+5){border-top-color:var(--coral)}footer{text-align:center;color:var(--mut);font-size:13px;padding:8px 14px 24px}
+nav{grid-template-columns:repeat(3,1fr)}@media(min-width:760px){nav{grid-template-columns:repeat(6,1fr)}}
+textarea{font:inherit;font-size:16px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;resize:vertical}.full{grid-column:1/-1;min-width:0}
+dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.items{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-top:12px}.item{display:flex;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}.info{flex:1;min-width:0;overflow-wrap:anywhere}.info small{display:block;color:var(--mut)}.info .amt{text-align:left}.info .acts{justify-content:flex-start}
+.thumb{width:84px;height:84px;flex:none;padding:0;overflow:hidden;border-radius:10px}.thumb img{width:100%;height:100%;object-fit:cover}.vacia{display:grid;place-items:center;border:1px dashed var(--line);font-size:12px;color:var(--mut)}
+.prev{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}.prev img{max-width:140px;max-height:140px;border-radius:10px}#zimg{display:block;max-width:100%;max-height:70vh;margin:auto}
+#invc table{min-width:0}#invc td:first-child{white-space:normal}
 </style>
 </head>
 <body>
@@ -52,7 +59,7 @@ h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:
   <label>Huésped<input id="fg" list="guests" placeholder="Todos"><datalist id="guests"></datalist></label>
  </div>
  <div class="actions" id="barra"><button id="addP">+ Alojamiento</button><button id="editP">Renombrar</button><button class="pri" id="addI">+ Ingreso</button><button class="pri" id="addE">+ Egreso</button></div>
- <nav role="tablist"><button data-t="res">Resumen</button><button data-t="ing">Ingresos</button><button data-t="egr">Egresos</button><button data-t="bak">Respaldo</button></nav>
+ <nav role="tablist"><button data-t="res">Resumen</button><button data-t="ing">Ingresos</button><button data-t="egr">Egresos</button><button data-t="fic">Ficha</button><button data-t="inv">Inventario</button><button data-t="bak">Respaldo</button></nav>
 
  <section id="res">
   <div class="kpis" id="kpis"></div>
@@ -85,6 +92,12 @@ h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:
    <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-tributo"></div></details>
    <div id="lt"></div></div>
  </section>
+ <section id="fic"><div id="fichas"></div></section>
+ <section id="inv">
+  <div class="kpis" id="invk"></div>
+  <div class="card"><h2>Inventario</h2><div class="actions"><button class="pri" id="addInv">+ Agregar objeto</button></div><div id="invl" class="items"></div></div>
+  <div class="card"><h2>Resumen por categoría</h2><div class="scroll" id="invc"></div><p class="note" id="uso"></p></div>
+ </section>
  <section id="bak">
   <div class="card"><h2>Respaldo</h2>
    <p class="note" id="last"></p>
@@ -99,6 +112,7 @@ h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:
 </main>
 <footer>Paul Romero – Asesoría Empresarial</footer>
 <dialog id="dlg"><form id="frm"><h2 id="dt"></h2><div class="grid" id="df"></div><p class="note" id="derr" style="color:var(--neg)"></p><div class="actions"><button class="pri" id="ok">Guardar</button><button type="button" id="no">Cancelar</button></div></form></dialog>
+<dialog id="zoom"><img id="zimg" alt=""><div class="actions"><button type="button" id="zno">Cerrar</button></div></dialog>
 <div id="msg" role="status" hidden></div>
 <script>
 const KEY='urbanspring.v1',$=id=>document.getElementById(id);
@@ -115,24 +129,29 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const S=n=>(n<0?'-':'')+'S/ '+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2=n=>Math.round((n+Number.EPSILON)*100)/100,sum=a=>r2(a.reduce((t,x)=>t+x.monto,0));
 const copyBase=()=>JSON.parse(JSON.stringify(BASE));
-const fresh=()=>({version:1,baseIR:'total',props:[],ing:[],egr:[],conceptos:copyBase(),respaldo:null});
+const fresh=()=>({version:1,baseIR:'total',props:[],fichas:[],inventario:[],ing:[],egr:[],conceptos:copyBase(),respaldo:null});
 const isDate=s=>/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s),isId=s=>/^[\w-]{1,60}$/.test(s);
-function valid(d){return d&&d.version===1&&['total','airbnb'].includes(d.baseIR)&&Array.isArray(d.props)&&Array.isArray(d.ing)&&Array.isArray(d.egr)
+function valid(d){return d&&validExtra(d)&&d.version===1&&['total','airbnb'].includes(d.baseIR)&&Array.isArray(d.props)&&Array.isArray(d.ing)&&Array.isArray(d.egr)
  &&d.props.every(p=>isId(p.id)&&typeof p.nombre==='string')
  &&d.ing.every(x=>isId(x.id)&&isId(x.prop)&&['airbnb','directo'].includes(x.canal)&&isDate(x.fecha)&&Number.isFinite(x.monto)&&x.monto>=0)
  &&d.egr.every(x=>isId(x.id)&&isId(x.prop)&&['operativo','fijo','variable','tributo'].includes(x.cat)&&typeof x.concepto==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.periodo)&&Number.isFinite(x.monto)&&x.monto>=0)
  &&(d.conceptos===undefined||(d.conceptos&&Object.keys(BASE).every(k=>Array.isArray(d.conceptos[k])&&d.conceptos[k].every(c=>typeof c==='string'))))}
+const ESTADOS=['Nuevo','Bueno','Regular','Para reposición'],CATS=['Electrodomésticos','Muebles','Menaje','Blancos','Decoración','Otros'];
+const isFoto=u=>u===''||(typeof u==='string'&&/^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+|https:\/\/[^\s"'<>]+)$/.test(u));
+const FICHA=['edificio','direccion','referencia','piso','numero','area_m2','habitaciones','banos','capacidad','servicios','notas'];
+const validExtra=d=>(d.fichas===undefined||(Array.isArray(d.fichas)&&d.fichas.every(x=>isId(x.id)&&isId(x.propiedad_id)&&FICHA.every(k=>typeof x[k]==='string'))))
+ &&(d.inventario===undefined||(Array.isArray(d.inventario)&&d.inventario.every(x=>isId(x.id)&&isId(x.propiedad_id)&&typeof x.nombre==='string'&&typeof x.categoria==='string'&&ESTADOS.includes(x.estado)&&Number.isInteger(x.cantidad)&&x.cantidad>=0&&Number.isFinite(x.precio_unitario)&&x.precio_unitario>=0&&(x.fecha_compra===''||isDate(x.fecha_compra))&&isFoto(x.foto_url))));
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 // Devuelve el nombre ya existente o agrega el nuevo
 function addC(d,k,n){n=String(n).trim();if(!n)return'';const f=d.conceptos[k].find(c=>norm(c)===norm(n));if(f)return f;d.conceptos[k].push(n);return n}
 // Adapta registros anteriores sin eliminar ninguno
-function migrate(d){const v1=!d.conceptos;d.conceptos=d.conceptos||copyBase();
+function migrate(d){const v1=!d.conceptos;d.fichas=d.fichas||[];d.inventario=d.inventario||[];d.conceptos=d.conceptos||copyBase();
  d.egr.forEach(x=>{if(x.cat==='operativo'){x.cat=['Internet','Jardinería'].includes(x.concepto)?'fijo':'variable'}x.concepto=addC(d,x.cat,(v1&&RENOMBRE[x.concepto])||x.concepto)||addC(d,x.cat,SIN)});
- d.ing.forEach(x=>{x.concepto=addC(d,'ingreso',x.concepto||SIN)||addC(d,'ingreso',SIN)});if(![...d.ing,...d.egr].some(x=>x.prop==='urban-spring'))d.props=d.props.filter(p=>!(p.id==='urban-spring'&&p.nombre==='Urban Spring'));return d}
+ d.ing.forEach(x=>{x.concepto=addC(d,'ingreso',x.concepto||SIN)||addC(d,'ingreso',SIN)});if(![...d.ing,...d.egr].some(x=>x.prop==='urban-spring')&&![...d.fichas,...d.inventario].some(x=>x.propiedad_id==='urban-spring'))d.props=d.props.filter(p=>!(p.id==='urban-spring'&&p.nombre==='Urban Spring'));return d}
 let db=fresh(),locked=false,tab='res';
 try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(valid(d)){if(!d.conceptos&&!localStorage.getItem(KEY+'.antes'))localStorage.setItem(KEY+'.antes',raw);db=migrate(d)}else locked=true}}catch(e){locked=true}
 function say(t){const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,4500)}
-function save(){if(locked){say('No se pudo leer o guardar el almacenamiento. Exporta tus datos.');return}try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){say('El navegador no permitió guardar. Exporta un respaldo.')}}
+function save(){if(locked){say('No se pudo leer o guardar el almacenamiento. Exporta tus datos.');return false}try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){say('El navegador no permitió guardar. Exporta un respaldo.');return false}}
 
 function opts(sel,list,val){sel.innerHTML=list.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');sel.value=list.some(o=>o[0]===val)?val:list[0][0]}
 function filters(){
@@ -177,15 +196,18 @@ function render(){filters();const{g,ing,egr}=data(),t=totals(ing,egr);
  $('ir').innerHTML=irRows(ing).map(r=>`<div class="row"><div><b>IR ${per(r.per)}</b><small>${esc(pname(r.prop))} · base ${S(r.base)}</small></div><div class="amt">${S(r.monto)}</div></div>`).join('')||'<p class="note">Sin base imponible en este filtro.</p>';
  document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===db.baseIR));
  $('irw').textContent=db.baseIR==='total'?'Estimado según lo cobrado en cada mes. Verifica el importe en tu declaración.':'Solo simulación: los alquileres cobrados fuera de Airbnb también están gravados.';
+ modulos();
+ for(const i of['fy','fm','fg'])$(i).closest('label').hidden=tab==='fic'||tab==='inv';
  $('last').textContent=db.respaldo?'Último respaldo exportado: '+fd(db.respaldo):'Aún no has exportado un respaldo.';
  const vacio=!db.props.length;$('empty').hidden=!vacio;$('filtros').hidden=$('barra').hidden=document.querySelector('nav').hidden=vacio;
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==(vacio&&tab!=='bak'?'':tab));document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
 }
-let onOk;
-function open_(title,fields,fn,okText='Guardar'){$('dt').textContent=title;$('derr').textContent='';$('ok').textContent=okText;
- $('df').innerHTML=fields.map(f=>f.o?`<label>${f.l}<select name="${f.n}">${f.o.map(([v,t])=>`<option value="${esc(v)}"${v===f.v?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<label>${f.l}<input name="${f.n}" type="${f.t||'text'}" value="${esc(f.v)}" ${f.x||''}></label>`).join('');
+let onOk,tarea=0,foto='';
+function open_(title,fields,fn,okText='Guardar'){tarea++;$('ok').disabled=false;$('dt').textContent=title;$('derr').textContent='';$('ok').textContent=okText;
+ $('df').innerHTML=fields.map(f=>f.ta?`<label class="full">${f.l}<textarea name="${f.n}" rows="3" placeholder="${esc(f.ph||'')}">${esc(f.v)}</textarea></label>`:f.o?`<label>${f.l}<select name="${f.n}">${f.o.map(([v,t])=>`<option value="${esc(v)}"${v===f.v?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<label>${f.l}<input name="${f.n}" type="${f.t||'text'}" value="${esc(f.v)}" ${f.x||''}></label>`).join('');
  onOk=fn;$('dlg').showModal()}
-$('frm').onsubmit=e=>{e.preventDefault();const err=onOk(Object.fromEntries(new FormData($('frm'))));if(err){$('derr').textContent=err;return}$('dlg').close();save();render()};
+$('frm').onsubmit=e=>{e.preventDefault();if($('ok').disabled)return;const antes=JSON.stringify(db),era=locked,err=onOk(Object.fromEntries(new FormData($('frm'))));if(err){$('derr').textContent=err;return}
+ if(!save()&&!era){db=JSON.parse(antes);$('derr').textContent='No hay espacio para guardar. Exporta un respaldo y quita o reemplaza fotos.';render();return}$('dlg').close();render()};
 $('no').onclick=()=>$('dlg').close();
 const money=s=>{s=String(s).replace(/S\/|\s/g,'');if(/^\d+,\d{1,2}$/.test(s))s=s.replace(',','.');else s=s.replace(/,(?=\d{3}(\D|$))/g,'');return/^\d+(\.\d{1,2})?$/.test(s)?+s:null};
 const curProp=()=>$('fp').value==='all'?db.props[0].id:$('fp').value;
@@ -209,6 +231,41 @@ function editC(k,i){const old=db.conceptos[k][i],used=(k==='ingreso'?db.ing:db.e
  open_('Concepto: '+old,f,r=>{
   if(r.accion==='ren'){const n=r.nombre.trim();if(!n)return'Escribe un nombre';if(others.some(c=>norm(c)===norm(n)))return'Ese concepto ya existe en este bloque';db.conceptos[k][i]=n;used.forEach(x=>x.concepto=n);say('Concepto renombrado')}
   else{if(!others.length)return'Debe quedar al menos un concepto en el bloque';if(used.length&&!r.destino)return'Elige a qué concepto mover los registros';used.forEach(x=>x.concepto=r.destino);db.conceptos[k].splice(i,1);say('Concepto eliminado')}},'Aplicar')}
+// Foto: se reduce y comprime en el navegador (JPEG, lado mayor 800 px o menos)
+const MAXF=80000; // caracteres base64, cerca de 60 KB de imagen
+async function comprimir(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();
+ const c=document.createElement('canvas');let lado=800,q=.7,out='';
+ for(let i=0;i<12;i++){const k=Math.min(1,lado/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);
+  if(out.length<=MAXF)return out;if(q>.6)q=.6;else lado=Math.round(lado*.85)}
+ throw new Error('grande')}finally{URL.revokeObjectURL(url)}}
+const kb=u=>Math.round((u.length-u.indexOf(',')-1)*.75/1024);
+function previa(){$('fprev').innerHTML=foto?`<img src="${esc(foto)}" alt="Vista previa">${foto.startsWith('data:')?`<small>${kb(foto)} KB</small>`:''}<button type="button" id="fquit" class="del">Quitar foto</button>`:'<small>Sin foto</small>';
+ if(foto)$('fquit').onclick=()=>{foto='';$('ffile').value='';previa()}}
+function formInv(x){const prop=x?.propiedad_id||curProp(),cats=[...new Set([...CATS,...db.inventario.map(i=>i.categoria)])];
+ open_(x?'Editar objeto':'Nuevo objeto',[{...propF(prop),n:'propiedad_id'},{n:'nombre',l:'Nombre del objeto',v:x?.nombre||'',x:'required maxlength="80"'},{n:'categoria',l:'Categoría',o:cats.map(c=>[c,c]),v:x?.categoria},{n:'nueva',l:'+ Nueva categoría (opcional)',v:''},{n:'cantidad',l:'Cantidad',t:'number',v:x?.cantidad??1,x:'min="0" step="1" required inputmode="numeric"'},{n:'precio',l:'Precio unitario de compra (S/)',v:x?.precio_unitario??'',x:'inputmode="decimal" required'},{n:'fecha_compra',l:'Fecha de compra',t:'date',v:x?.fecha_compra||''},{n:'estado',l:'Estado',o:ESTADOS.map(e=>[e,e]),v:x?.estado||'Nuevo'}],f=>{
+  const p=money(f.precio),q=Number(f.cantidad),nombre=f.nombre.trim();if(!nombre)return'Escribe el nombre';if(!Number.isInteger(q)||q<0||f.cantidad==='')return'La cantidad debe ser un número entero';if(p===null)return'Escribe un precio válido, por ejemplo 350.50';if(f.fecha_compra&&!isDate(f.fecha_compra))return'Revisa la fecha de compra';
+  const n=f.nueva.trim(),cat=n?(cats.find(c=>norm(c)===norm(n))||n):f.categoria;
+  put('inventario',x,{propiedad_id:f.propiedad_id,nombre,categoria:cat,cantidad:q,precio_unitario:p,fecha_compra:f.fecha_compra,estado:f.estado,foto_url:foto});tab='inv';if($('fp').value!=='all')$('fp').value=f.propiedad_id;say('Guardado')});
+ foto=x?.foto_url||'';
+ $('df').insertAdjacentHTML('beforeend','<div class="full"><label>Foto (opcional)<input type="file" id="ffile" accept="image/*"></label><div id="fprev" class="prev"></div></div>');previa();
+ $('ffile').onchange=async()=>{const file=$('ffile').files[0];if(!file)return;const mia=++tarea;$('ok').disabled=true;$('derr').textContent='Comprimiendo foto…';
+  try{const r=await comprimir(file);if(mia!==tarea)return;foto=r;$('derr').textContent='';previa()}catch(e){if(mia!==tarea)return;$('derr').textContent='No se pudo procesar esa imagen. Prueba con una foto JPG o PNG.'}$('ok').disabled=false}}
+function formFicha(pid){const x=db.fichas.find(f=>f.propiedad_id===pid),v=k=>x?.[k]||'',num=(n,l,dec)=>({n,l,v:v(n),x:`inputmode="${dec?'decimal':'numeric'}"`});
+ open_((x?'Editar ficha: ':'Crear ficha: ')+pname(pid),[{n:'edificio',l:'Nombre del edificio / condominio',v:v('edificio')},{n:'direccion',l:'Dirección exacta',v:v('direccion')},{n:'referencia',l:'Referencia',v:v('referencia')},{n:'piso',l:'Piso',v:v('piso')},{n:'numero',l:'Número de departamento',v:v('numero')},num('area_m2','Área total (m²)',1),num('habitaciones','Habitaciones'),num('banos','Baños',1),num('capacidad','Capacidad máxima de huéspedes'),{n:'servicios',l:'Servicios incluidos / áreas comunes',v:v('servicios'),ta:1,ph:'Cochera, lavandería, wifi…'},{n:'notas',l:'Notas u observaciones',v:v('notas'),ta:1}],f=>{
+  for(const k of FICHA)f[k]=String(f[k]).trim();
+  for(const[k,l,re]of[['area_m2','el área',/^\d+([.,]\d+)?$/],['habitaciones','las habitaciones',/^\d+$/],['banos','los baños',/^\d+([.,]5)?$/],['capacidad','la capacidad',/^\d+$/]])if(f[k]&&!re.test(f[k]))return'Revisa '+l+': escribe solo números';
+  f.area_m2=f.area_m2.replace(',','.');f.banos=f.banos.replace(',','.');
+  if(!FICHA.some(k=>f[k]))return'Completa al menos un dato';put('fichas',x,{propiedad_id:pid,...f});say('Ficha guardada')})}
+function modulos(){const sel=$('fp').value,ps=db.props.filter(p=>sel==='all'||p.id===sel);
+ const campos=[['edificio','Edificio / condominio'],['direccion','Dirección'],['referencia','Referencia'],['piso','Piso'],['numero','Departamento'],['area_m2','Área total (m²)'],['habitaciones','Habitaciones'],['banos','Baños'],['capacidad','Capacidad máxima de huéspedes'],['servicios','Servicios y áreas comunes'],['notas','Notas']];
+ $('fichas').innerHTML=ps.map(p=>{const x=db.fichas.find(f=>f.propiedad_id===p.id);return`<div class="card"><h2>${esc(p.nombre)}</h2>${x?`<dl>${campos.map(([k,l])=>`<dt>${l}</dt><dd>${esc(x[k]||'—')}</dd>`).join('')}</dl><div class="actions"><button class="pri" data-fe="${p.id}">Editar ficha</button><button class="del" data-fd="${p.id}">Eliminar ficha</button></div>`:`<p class="note">Sin ficha registrada.</p><div class="actions"><button class="pri" data-fe="${p.id}">+ Crear ficha</button></div>`}</div>`}).join('');
+ const l=db.inventario.filter(i=>sel==='all'||i.propiedad_id===sel),val=i=>r2(i.cantidad*i.precio_unitario),tot=a=>r2(a.reduce((t,i)=>t+val(i),0)),uds=a=>a.reduce((t,i)=>t+i.cantidad,0);
+ let usado=0;try{usado=Math.round((localStorage.getItem(KEY)||'').length/1024)}catch(e){}
+ $('invk').innerHTML=`<div class="k net"><span>Valor total invertido</span><strong>${S(tot(l))}</strong><small>Ítems: ${l.length} · Unidades: ${uds(l)} · ${l.filter(i=>i.estado==='Para reposición').length} para reposición</small></div>`;
+ $('invc').innerHTML=table(['Categoría','Unidades','Valor'],[...new Set(l.map(i=>i.categoria))].sort().map(c=>{const a=l.filter(i=>i.categoria===c);return[esc(c),uds(a),S(tot(a))]}));
+ $('invl').innerHTML=l.length?[...l].sort((a,b)=>a.categoria.localeCompare(b.categoria)||a.nombre.localeCompare(b.nombre)).map(i=>`<article class="item">${i.foto_url?`<button class="thumb" data-iz="${i.id}" aria-label="Ampliar foto de ${esc(i.nombre)}"><img src="${esc(i.foto_url)}" alt=""></button>`:'<div class="thumb vacia">Sin foto</div>'}<div class="info"><b>${esc(i.nombre)}</b><small>${esc(i.categoria)} · ${esc(i.estado)}${sel==='all'?' · '+esc(pname(i.propiedad_id)):''}</small><small>${i.cantidad} × ${S(i.precio_unitario)}${i.fecha_compra?' · '+fd(i.fecha_compra):''}</small><div class="amt">${S(val(i))}</div><div class="acts"><button data-ie="${i.id}">Editar</button><button class="del" data-id="${i.id}">Borrar</button></div></div></article>`).join(''):'<p class="note">Aún no hay objetos registrados.</p>';
+ $('uso').textContent=`Datos guardados de esta app: ${usado} mil caracteres. El navegador limita el espacio; exporta respaldos.`}
 // Muestra lo recién guardado aunque el filtro activo lo ocultara
 function showPeriod(d,prop){filters();if($('fp').value!=='all')$('fp').value=prop;if(!inPeriod(d)){$('fy').value='all';$('fm').value='all'}$('fg').value='';say('Guardado')}
 $('addI').onclick=()=>formI();$('addE').onclick=()=>formE();
@@ -216,6 +273,14 @@ $('restaurar').onclick=()=>{tab='bak';render()};
 $('crear').onclick=$('addP').onclick=()=>open_('Crear alojamiento',[{n:'nombre',l:'Nombre',v:'',x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';const id=uid();db.props.push({id,nombre:f.nombre.trim()});filters();$('fp').value=id;tab='res'});
 $('editP').onclick=()=>{const p=db.props.find(p=>p.id===$('fp').value);if(!p){say('Elige un alojamiento en el selector');return}open_('Renombrar alojamiento',[{n:'nombre',l:'Nombre',v:p.nombre,x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';p.nombre=f.nombre.trim()})};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ const D=b.dataset;
+ if(D.fe)formFicha(D.fe);
+ if(D.fd)open_('¿Eliminar la ficha de '+pname(D.fd)+'?',[],()=>{db.fichas=db.fichas.filter(f=>f.propiedad_id!==D.fd)},'Eliminar');
+ if(b.id==='addInv')formInv();
+ if(D.ie)formInv(db.inventario.find(i=>i.id===D.ie));
+ if(D.id){const i=db.inventario.find(v=>v.id===D.id);open_('¿Borrar '+i.nombre+'?',[],()=>{db.inventario=db.inventario.filter(v=>v!==i)},'Borrar')}
+ if(D.iz){const i=db.inventario.find(v=>v.id===D.iz);$('zimg').src=i.foto_url;$('zimg').alt=i.nombre;$('zoom').showModal()}
+ if(b.id==='zno')$('zoom').close();
  if(b.dataset.nc)formC(b.dataset.nc);
  if(b.dataset.co){const[k,i]=b.dataset.co.split(':');editC(k,+i)}
  if(b.dataset.reg)formE(null,b.dataset.reg);
@@ -232,7 +297,7 @@ $('csv').onclick=()=>{const{ing,egr}=data(),q=v=>{let s=String(v??'');if(/^[=+\-
  const l=[['Tipo','Alojamiento','Fecha/Periodo','Tipo de canal','Concepto','Huésped','Monto'],...ing.map(x=>['Ingreso',pname(x.prop),x.fecha,x.canal,x.concepto,x.huesped,x.monto]),...egr.map(x=>[x.cat,pname(x.prop),x.periodo,'',x.concepto,'',x.monto]),...irRows(ing).map(r=>['IR estimado',pname(r.prop),r.per,'','IR 5%','',r.monto])];
  download('rentaly-control.csv','﻿'+l.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
 $('imp').onclick=async()=>{let d;try{const f=$('file').files[0];d=JSON.parse(f?await f.text():$('paste').value);if(!valid(d))throw 0;migrate(d)}catch(e){say('El respaldo no es válido');return}
- open_(`Importar ${d.ing.length} ingresos y ${d.egr.length} egresos`,[{n:'modo',l:'Cómo importar',o:[['merge','Combinar (el archivo prevalece)'],['replace','Reemplazar todo']]}],f=>{if(f.modo==='replace'){db=d;locked=false}else{for(const k of['props','ing','egr']){const m=new Map(db[k].map(x=>[x.id,x]));d[k].forEach(x=>m.set(x.id,x));db[k]=[...m.values()]}for(const k in BASE)d.conceptos[k].forEach(c=>addC(db,k,c));migrate(db)}$('file').value='';$('paste').value='';tab='res';say('Respaldo importado')},'Importar')};
+ open_(`Importar ${d.ing.length} ingresos y ${d.egr.length} egresos`,[{n:'modo',l:'Cómo importar',o:[['merge','Combinar (el archivo prevalece)'],['replace','Reemplazar todo']]}],f=>{if(f.modo==='replace'){db=d;locked=false}else{for(const k of['props','ing','egr','fichas','inventario']){const m=new Map(db[k].map(x=>[x.id,x]));d[k].forEach(x=>m.set(x.id,x));db[k]=[...m.values()]}{const m=new Map(db.fichas.map(x=>[x.propiedad_id,x]));db.fichas=[...m.values()]}for(const k in BASE)d.conceptos[k].forEach(c=>addC(db,k,c));migrate(db)}$('file').value='';$('paste').value='';tab='res';say('Respaldo importado')},'Importar')};
 render();
 if(locked)say('No se pudo leer lo guardado en este navegador; no se sobrescribirá.');
 </script>
