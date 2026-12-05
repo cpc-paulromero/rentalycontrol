@@ -3,43 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Urban Spring · Control de alquileres</title>
+<title>Rentaly Control</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#0f1f45">
-<meta name="apple-mobile-web-app-title" content="Urban Spring">
+<link rel="apple-touch-icon" href="rentaly-icon-180.png">
+<meta name="theme-color" content="#142d4c">
+<meta name="apple-mobile-web-app-title" content="Rentaly Control">
 <style>
-:root{--bg:#f4f5f8;--card:#fff;--ink:#14213d;--mut:#5d667a;--line:#dde0e8;--navy:#0f1f45;--gold:#c9a24b;--pos:#176b45;--neg:#a3322a}
-@media (prefers-color-scheme:dark){:root{--bg:#0b1122;--card:#141d36;--ink:#eef0f6;--mut:#a3acc2;--line:#2a3553;--pos:#6fd3a2;--neg:#ff9b91}}
+:root{--bg:#f2f7f6;--card:#fff;--ink:#142d4c;--mut:#516478;--line:#d6e3e2;--navy:#142d4c;--green:#39cb8c;--teal:#2c7f85;--mint:#aae1ca;--pos:#17754d;--neg:#b8432f;--coral:#fc826a}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1b30;--card:#142d4c;--ink:#f1f7f6;--mut:#b4c6d3;--line:#2b4a6b;--pos:#39cb8c;--neg:#ff9c89}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}
-header{background:var(--navy);color:#fff;border-bottom:3px solid var(--gold)}
+header{background:var(--navy);color:#fff;border-bottom:3px solid var(--green)}
 .w{max-width:1040px;margin:auto;padding:12px 14px}
-.brand{display:flex;gap:10px;align-items:center}.logo{width:42px;height:42px;border:2px solid var(--gold);border-radius:10px;display:grid;place-items:center;color:var(--gold);font:700 24px Georgia,serif}
-.brand b{display:block;font-size:18px}.brand small{color:#d9c58d}
+.brand{display:flex;gap:10px;align-items:center}.logo{width:42px;height:42px;border:2px solid var(--green);border-radius:10px;display:grid;place-items:center;color:var(--green);font:700 24px Georgia,serif}
+.brand b{display:block;font-size:18px}.brand small{color:#aae1ca}
 button,input,select{font:inherit;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;max-width:100%}
-button{cursor:pointer;font-weight:600}.pri{background:var(--navy);border-color:var(--gold);color:#fff}.del{color:var(--neg)}
-:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button{cursor:pointer;font-weight:600}.pri{background:var(--navy);border-color:var(--green);color:#fff}.del{color:var(--neg)}
+:focus-visible{outline:3px solid var(--green);outline-offset:1px}
 .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);min-width:0}label input,label select{width:100%;font-size:16px;color:var(--ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;min-width:0}
 h2{font-size:17px;margin:0 0 10px}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}nav button{padding:6px 2px;font-size:14px}nav button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--gold)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}nav button{padding:6px 2px;font-size:14px}nav button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--green)}
 .kpis{display:grid;gap:10px;grid-template-columns:repeat(2,1fr);margin-top:12px}@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
-.k{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:12px;padding:12px;min-width:0}.k span{font-size:13px;color:var(--mut)}.k strong{display:block;font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.k small{color:var(--mut)}
-.net{grid-column:1/-1;background:var(--navy);color:#fff}.net span,.net small{color:#d9c58d}.net strong{font-size:30px}
+.k{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--green);border-radius:12px;padding:12px;min-width:0}.k span{font-size:13px;color:var(--mut)}.k strong{display:block;font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.k small{color:var(--mut)}
+.net{grid-column:1/-1;background:var(--navy);color:#fff}.net span,.net small{color:#aae1ca}.net strong{font-size:30px}
 .row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}.row:last-child{border:0}.row div{min-width:0;overflow-wrap:anywhere}.row small{display:block;color:var(--mut)}
 .amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.acts{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}.acts button{min-height:40px;font-size:13px;white-space:nowrap}.row>div:first-child{flex:1}.row>div:last-child{flex:none}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px;font-variant-numeric:tabular-nums}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
-.sw{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sw button[aria-pressed=true]{background:var(--gold);color:#14213d;border-color:var(--gold)}
-.note{font-size:13px;color:var(--mut);margin:8px 0 0}.warn{border-left:4px solid var(--gold);padding-left:10px}
+.sw{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sw button[aria-pressed=true]{background:var(--green);color:#142d4c;border-color:var(--green)}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}.warn{border-left:4px solid var(--green);padding-left:10px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-dialog{border:1px solid var(--gold);border-radius:14px;background:var(--card);color:var(--ink);width:min(520px,94vw);max-height:90vh;padding:16px}dialog::backdrop{background:#0008}
-#msg{position:fixed;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;background:var(--gold);color:#14213d;padding:12px;border-radius:10px;font-weight:600;z-index:5}[hidden]{display:none!important}
-h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:var(--mut)}.chips{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}.chips button{border-color:var(--gold);border-radius:99px;min-height:44px;font-size:13px;font-weight:400;overflow-wrap:anywhere}
+dialog{border:1px solid var(--green);border-radius:14px;background:var(--card);color:var(--ink);width:min(520px,94vw);max-height:90vh;padding:16px}dialog::backdrop{background:#0008}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;background:var(--green);color:#142d4c;padding:12px;border-radius:10px;font-weight:600;z-index:5}[hidden]{display:none!important}
+h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:var(--mut)}.chips{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}.chips button{border-color:var(--green);border-radius:99px;min-height:44px;font-size:13px;font-weight:400;overflow-wrap:anywhere}
+.brand img{display:block;height:auto}.brand .nombre{height:48px;width:auto;max-width:calc(100% - 70px);object-fit:contain}#kpis .k:nth-child(3),#kpis .k:nth-child(4),#kpis .k:nth-child(2){border-top-color:var(--teal)}#kpis .k:nth-child(n+5){border-top-color:var(--coral)}footer{text-align:center;color:var(--mut);font-size:13px;padding:8px 14px 24px}
 </style>
 </head>
 <body>
-<header><div class="w brand"><div class="logo">R</div><div><b>Urban Spring</b><small>Paul Romero – Asesoría Empresarial</small></div></div></header>
+<header><div class="w brand"><img src="logo-simbolo.png" alt="" width="60" height="60"><img src="logo-nombre.png" alt="Rentaly Control" height="48" class="nombre"></div></header>
 <main class="w">
  <div class="grid">
   <label>Propiedad<select id="fp"></select></label>
@@ -93,6 +94,7 @@ h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:
   </div>
  </section>
 </main>
+<footer>Paul Romero – Asesoría Empresarial</footer>
 <dialog id="dlg"><form id="frm"><h2 id="dt"></h2><div class="grid" id="df"></div><p class="note" id="derr" style="color:var(--neg)"></p><div class="actions"><button class="pri" id="ok">Guardar</button><button type="button" id="no">Cancelar</button></div></form></dialog>
 <div id="msg" role="status" hidden></div>
 <script>
@@ -219,11 +221,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 ['fp','fy','fm'].forEach(i=>$(i).onchange=render);$('fg').oninput=render;
 let dl=null;try{window.claude?.use('downloads').then(d=>dl=d)}catch(e){}
 async function download(name,text,type){try{if(dl)await dl.save({filename:name,data:text});else if(window.claude){say('La descarga no está disponible aquí. Usa "Copiar respaldo".');return false}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove()}return true}catch(e){say('No se completó la descarga');return false}}
-$('exp').onclick=async()=>{const d=today();if(await download(`urban-spring-respaldo-${d}.json`,JSON.stringify({...db,respaldo:d},null,1),'application/json')){db.respaldo=d;save();render()}};
+$('exp').onclick=async()=>{const d=today();if(await download(`rentaly-control-respaldo-${d}.json`,JSON.stringify({...db,respaldo:d},null,1),'application/json')){db.respaldo=d;save();render()}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));say('Respaldo copiado')}catch(e){say('No se pudo copiar')}};
 $('csv').onclick=()=>{const{ing,egr}=data(),q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
  const l=[['Tipo','Inmueble','Fecha/Periodo','Tipo de canal','Concepto','Huésped','Monto'],...ing.map(x=>['Ingreso',pname(x.prop),x.fecha,x.canal,x.concepto,x.huesped,x.monto]),...egr.map(x=>[x.cat,pname(x.prop),x.periodo,'',x.concepto,'',x.monto]),...irRows(ing).map(r=>['IR estimado',pname(r.prop),r.per,'','IR 5%','',r.monto])];
- download('urban-spring.csv','﻿'+l.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
+ download('rentaly-control.csv','﻿'+l.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
 $('imp').onclick=async()=>{let d;try{const f=$('file').files[0];d=JSON.parse(f?await f.text():$('paste').value);if(!valid(d))throw 0;migrate(d)}catch(e){say('El respaldo no es válido');return}
  open_(`Importar ${d.ing.length} ingresos y ${d.egr.length} egresos`,[{n:'modo',l:'Cómo importar',o:[['merge','Combinar (el archivo prevalece)'],['replace','Reemplazar todo']]}],f=>{if(f.modo==='replace'){db=d;locked=false}else{for(const k of['props','ing','egr']){const m=new Map(db[k].map(x=>[x.id,x]));d[k].forEach(x=>m.set(x.id,x));db[k]=[...m.values()]}for(const k in BASE)d.conceptos[k].forEach(c=>addC(db,k,c));migrate(db)}$('file').value='';$('paste').value='';tab='res';say('Respaldo importado')},'Importar')};
 render();
