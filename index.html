@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Urban Spring · Control de alquileres</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0f1f45">
+<meta name="apple-mobile-web-app-title" content="Urban Spring">
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#14213d;--mut:#5d667a;--line:#dde0e8;--navy:#0f1f45;--gold:#c9a24b;--pos:#176b45;--neg:#a3322a}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1122;--card:#141d36;--ink:#eef0f6;--mut:#a3acc2;--line:#2a3553;--pos:#6fd3a2;--neg:#ff9b91}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}
+header{background:var(--navy);color:#fff;border-bottom:3px solid var(--gold)}
+.w{max-width:1040px;margin:auto;padding:12px 14px}
+.brand{display:flex;gap:10px;align-items:center}.logo{width:42px;height:42px;border:2px solid var(--gold);border-radius:10px;display:grid;place-items:center;color:var(--gold);font:700 24px Georgia,serif}
+.brand b{display:block;font-size:18px}.brand small{color:#d9c58d}
+button,input,select{font:inherit;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;max-width:100%}
+button{cursor:pointer;font-weight:600}.pri{background:var(--navy);border-color:var(--gold);color:#fff}.del{color:var(--neg)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);min-width:0}label input,label select{width:100%;font-size:16px;color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;min-width:0}
+h2{font-size:17px;margin:0 0 10px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}nav button{padding:6px 2px;font-size:14px}nav button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--gold)}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(2,1fr);margin-top:12px}@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.k{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:12px;padding:12px;min-width:0}.k span{font-size:13px;color:var(--mut)}.k strong{display:block;font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.k small{color:var(--mut)}
+.net{grid-column:1/-1;background:var(--navy);color:#fff}.net span,.net small{color:#d9c58d}.net strong{font-size:30px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}.row:last-child{border:0}.row div{min-width:0;overflow-wrap:anywhere}.row small{display:block;color:var(--mut)}
+.amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.acts{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}.acts button{min-height:40px;font-size:13px;white-space:nowrap}.row>div:first-child{flex:1}.row>div:last-child{flex:none}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px;font-variant-numeric:tabular-nums}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.sw{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sw button[aria-pressed=true]{background:var(--gold);color:#14213d;border-color:var(--gold)}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}.warn{border-left:4px solid var(--gold);padding-left:10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+dialog{border:1px solid var(--gold);border-radius:14px;background:var(--card);color:var(--ink);width:min(520px,94vw);max-height:90vh;padding:16px}dialog::backdrop{background:#0008}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;background:var(--gold);color:#14213d;padding:12px;border-radius:10px;font-weight:600;z-index:5}[hidden]{display:none!important}
+h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:var(--mut)}.chips{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}.chips button{border-color:var(--gold);border-radius:99px;min-height:44px;font-size:13px;font-weight:400;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><div class="w brand"><div class="logo">R</div><div><b>Urban Spring</b><small>Paul Romero – Asesoría Empresarial</small></div></div></header>
+<main class="w">
+ <div class="grid">
+  <label>Propiedad<select id="fp"></select></label>
+  <label>Año<select id="fy"></select></label>
+  <label>Mes<select id="fm"></select></label>
+  <label>Huésped<input id="fg" list="guests" placeholder="Todos"><datalist id="guests"></datalist></label>
+ </div>
+ <div class="actions"><button id="addP">+ Inmueble</button><button id="editP">Renombrar</button><button class="pri" id="addI">+ Ingreso</button><button class="pri" id="addE">+ Egreso</button></div>
+ <nav role="tablist"><button data-t="res">Resumen</button><button data-t="ing">Ingresos</button><button data-t="egr">Egresos</button><button data-t="bak">Respaldo</button></nav>
+
+ <section id="res">
+  <div class="kpis" id="kpis"></div>
+  <div class="card"><h2>Detalle por mes</h2><div class="scroll" id="months"></div></div>
+  <div class="card"><h2>Por inmueble</h2><div class="scroll" id="props"></div></div>
+ </section>
+ <section id="ing">
+  <div class="card"><h2>Conceptos de ingreso</h2>
+   <div class="actions"><button data-nc="ingreso">+ Agregar nuevo concepto de ingreso</button></div>
+   <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-ingreso"></div></details>
+   <div class="scroll" id="ci"></div></div>
+  <div class="card"><h2>Plataforma Airbnb</h2><div id="la"></div></div>
+  <div class="card"><h2>Fuera de la plataforma</h2><div id="ld"></div></div>
+ </section>
+ <section id="egr">
+ <div class="card"><h2>A. Gastos fijos</h2>
+   <div class="actions"><button class="pri" data-reg="fijo">+ Registrar</button><button data-nc="fijo">+ Agregar nuevo concepto</button></div>
+   <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-fijo"></div></details>
+   <div id="lf"></div></div>
+ <div class="card"><h2>B. Gastos variables</h2>
+   <div class="actions"><button class="pri" data-reg="variable">+ Registrar</button><button data-nc="variable">+ Agregar nuevo concepto</button></div>
+   <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-variable"></div></details>
+   <div id="lv"></div></div>
+ <div class="card"><h2>C. Tributos e impuestos</h2>
+   <h3>Renta de 1.ª categoría SUNAT (5%)</h3>
+   <div class="sw"><button id="bt" data-b="total">Total de ingresos</button><button id="ba" data-b="airbnb">Solo Airbnb</button></div>
+   <p class="note warn" id="irw"></p><div id="ir"></div>
+   <h3>Arbitrios, predial y otros</h3>
+   <div class="actions"><button class="pri" data-reg="tributo">+ Registrar</button><button data-nc="tributo">+ Agregar nuevo concepto</button></div>
+   <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-tributo"></div></details>
+   <div id="lt"></div></div>
+ </section>
+ <section id="bak">
+  <div class="card"><h2>Respaldo</h2>
+   <p class="note" id="last"></p>
+   <div class="actions"><button class="pri" id="exp">Exportar JSON</button><button id="copy">Copiar respaldo</button><button id="csv">Exportar CSV</button></div>
+   <h2 style="margin-top:18px">Importar</h2>
+   <label>Archivo JSON<input type="file" id="file" accept=".json,application/json"></label>
+   <label style="margin-top:8px">O pega aquí el respaldo<input id="paste"></label>
+   <div class="actions"><button id="imp">Importar</button></div>
+   <p class="note">Los datos viven solo en este navegador. El celular y la PC no se sincronizan: exporta en uno e importa en el otro.</p>
+  </div>
+ </section>
+</main>
+<dialog id="dlg"><form id="frm"><h2 id="dt"></h2><div class="grid" id="df"></div><p class="note" id="derr" style="color:var(--neg)"></p><div class="actions"><button class="pri" id="ok">Guardar</button><button type="button" id="no">Cancelar</button></div></form></dialog>
+<div id="msg" role="status" hidden></div>
+<script>
+const KEY='urbanspring.v1',$=id=>document.getElementById(id);
+const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'];
+const BASE={fijo:['Mantenimiento de ascensor','Internet','Jardinería','Caja chica','Conserjería','Cuota extraordinaria'],
+ variable:['Luz del edificio (áreas comunes)','Luz del departamento','Agua del edificio (áreas comunes)','Agua del departamento'],
+ tributo:['Arbitrios municipales','Impuesto Predial'],
+ ingreso:['Alquiler por estadía','Limpieza cobrada al huésped','Garantía retenida','Salida tardía (late check-out)']};
+const BLOQUE={fijo:'Gasto fijo',variable:'Gasto variable',tributo:'Tributo'},SIN='Sin clasificar';
+const RENOMBRE={'Luz de áreas comunes':'Luz del edificio (áreas comunes)','Agua de áreas comunes':'Agua del edificio (áreas comunes)','Arbitrios':'Arbitrios municipales'};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const S=n=>(n<0?'-':'')+'S/ '+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100,sum=a=>r2(a.reduce((t,x)=>t+x.monto,0));
+const copyBase=()=>JSON.parse(JSON.stringify(BASE));
+const fresh=()=>({version:1,baseIR:'total',props:[{id:'urban-spring',nombre:'Urban Spring'}],ing:[],egr:[],conceptos:copyBase(),respaldo:null});
+const isDate=s=>/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s),isId=s=>/^[\w-]{1,60}$/.test(s);
+function valid(d){return d&&d.version===1&&['total','airbnb'].includes(d.baseIR)&&Array.isArray(d.props)&&d.props.length&&Array.isArray(d.ing)&&Array.isArray(d.egr)
+ &&d.props.every(p=>isId(p.id)&&typeof p.nombre==='string')
+ &&d.ing.every(x=>isId(x.id)&&isId(x.prop)&&['airbnb','directo'].includes(x.canal)&&isDate(x.fecha)&&Number.isFinite(x.monto)&&x.monto>=0)
+ &&d.egr.every(x=>isId(x.id)&&isId(x.prop)&&['operativo','fijo','variable','tributo'].includes(x.cat)&&typeof x.concepto==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.periodo)&&Number.isFinite(x.monto)&&x.monto>=0)
+ &&(d.conceptos===undefined||(d.conceptos&&Object.keys(BASE).every(k=>Array.isArray(d.conceptos[k])&&d.conceptos[k].every(c=>typeof c==='string'))))}
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+// Devuelve el nombre ya existente o agrega el nuevo
+function addC(d,k,n){n=String(n).trim();if(!n)return'';const f=d.conceptos[k].find(c=>norm(c)===norm(n));if(f)return f;d.conceptos[k].push(n);return n}
+// Adapta registros anteriores sin eliminar ninguno
+function migrate(d){const v1=!d.conceptos;d.conceptos=d.conceptos||copyBase();
+ d.egr.forEach(x=>{if(x.cat==='operativo'){x.cat=['Internet','Jardinería'].includes(x.concepto)?'fijo':'variable'}x.concepto=addC(d,x.cat,(v1&&RENOMBRE[x.concepto])||x.concepto)||addC(d,x.cat,SIN)});
+ d.ing.forEach(x=>{x.concepto=addC(d,'ingreso',x.concepto||SIN)||addC(d,'ingreso',SIN)});return d}
+let db=fresh(),locked=false,tab='res';
+try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(valid(d)){if(!d.conceptos&&!localStorage.getItem(KEY+'.antes'))localStorage.setItem(KEY+'.antes',raw);db=migrate(d)}else locked=true}}catch(e){locked=true}
+function say(t){const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,4500)}
+function save(){if(locked){say('No se pudo leer o guardar el almacenamiento. Exporta tus datos.');return}try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){say('El navegador no permitió guardar. Exporta un respaldo.')}}
+
+function opts(sel,list,val){sel.innerHTML=list.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');sel.value=list.some(o=>o[0]===val)?val:list[0][0]}
+function filters(){
+ opts($('fp'),[...db.props.map(p=>[p.id,p.nombre]),['all','Todas (consolidado)']],$('fp').value||db.props[0].id);
+ const ys=[...new Set([today().slice(0,4),...db.ing.map(x=>x.fecha.slice(0,4)),...db.egr.map(x=>x.periodo.slice(0,4))])].sort().reverse();
+ opts($('fy'),[...ys.map(y=>[y,y]),['all','Todos']],$('fy').value||today().slice(0,4));
+ opts($('fm'),[['all','Todos'],...MES.map((m,i)=>[String(i+1).padStart(2,'0'),m])],$('fm').value||'all');
+ $('guests').innerHTML=[...new Set(db.ing.map(x=>x.huesped))].map(g=>`<option value="${esc(g)}">`).join('');
+}
+const inPeriod=p=>($('fy').value==='all'||p.slice(0,4)===$('fy').value)&&($('fm').value==='all'||p.slice(5,7)===$('fm').value);
+function data(){const p=$('fp').value,g=norm($('fg').value),mine=x=>p==='all'||x.prop===p;
+ return{g,ing:db.ing.filter(x=>mine(x)&&inPeriod(x.fecha)&&(!g||norm(x.huesped).includes(g))),egr:g?[]:db.egr.filter(x=>mine(x)&&inPeriod(x.periodo))}}
+// IR: 5% sobre lo cobrado, calculado por inmueble y mes
+function irRows(ing){const m={};ing.forEach(x=>{if(db.baseIR==='airbnb'&&x.canal!=='airbnb')return;const k=x.fecha.slice(0,7)+'|'+x.prop;m[k]=(m[k]||0)+x.monto});
+ return Object.entries(m).map(([k,b])=>{const[per,prop]=k.split('|');return{per,prop,base:r2(b),monto:r2(b*.05)}}).sort((a,b)=>b.per.localeCompare(a.per))}
+function totals(ing,egr){const a=sum(ing.filter(x=>x.canal==='airbnb')),d=sum(ing.filter(x=>x.canal==='directo')),fi=sum(egr.filter(x=>x.cat==='fijo')),va=sum(egr.filter(x=>x.cat==='variable')),op=r2(fi+va),tr=sum(egr.filter(x=>x.cat==='tributo')),ir=sum(irRows(ing));
+ return{a,d,i:r2(a+d),fi,va,op,tr,ir,t:r2(tr+ir),n:r2(a+d-op-tr-ir)}}
+const pname=id=>db.props.find(p=>p.id===id)?.nombre||'Sin inmueble';
+const per=p=>MES[+p.slice(5,7)-1]+' '+p.slice(0,4);
+const fd=d=>d?d.split('-').reverse().join('/'):'';
+function rows(list,type){if(!list.length)return'<p class="note">Sin registros en este filtro.</p>';
+ return list.map(x=>{const t=type==='i'?x.concepto+' · '+x.huesped:x.concepto,s=type==='i'?`Cobrado ${fd(x.fecha)}${x.desde?` · Estadía ${fd(x.desde)}${x.hasta?' a '+fd(x.hasta):''}`:''}${x.medio?' · '+x.medio:''}`:per(x.periodo);
+ return`<div class="row"><div><b>${esc(t)}</b><small>${esc(s)} · ${esc(pname(x.prop))}${x.nota?' · '+esc(x.nota):''}</small></div><div><div class="amt">${S(x.monto)}</div><div class="acts"><button data-ed="${type}:${x.id}">Editar</button><button class="del" data-rm="${type}:${x.id}">Borrar</button></div></div></div>`}).join('')}
+function table(head,body){return body.length?`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="note">Sin registros en este filtro.</p>'}
+const cols=t=>[S(t.a),S(t.d),S(t.fi),S(t.va),S(t.t),`<b>${S(t.n)}</b>`];
+function render(){filters();const{g,ing,egr}=data(),t=totals(ing,egr);
+ const k=(n,v,s,c='')=>`<div class="k ${c}"><span>${n}</span><strong>${S(v)}</strong><small>${s}</small></div>`;
+ $('kpis').innerHTML=k(g?'Neto del huésped (ingresos menos IR)':'Utilidad neta real',t.n,g?'No descuenta gastos ni predial, que no son por huésped':t.i?`Margen ${(t.n/t.i*100).toFixed(1)}% de los ingresos`:'Registra tu primer ingreso','net')
+  +k('Ingresos totales',t.i,'Airbnb + directo')+k('Airbnb',t.a,'Plataforma')+k('Fuera de plataforma',t.d,'Directos')+k('Gastos fijos',t.fi,'Bloque A')+k('Gastos variables',t.va,'Bloque B')+k('Tributos totales',t.t,'Predial, arbitrios, otros + IR')+k('IR 5%',t.ir,db.baseIR==='total'?'Sobre el total':'Solo Airbnb')+k('Predial, arbitrios y otros',t.tr,'Monto manual');
+ const head=['Airbnb','Directo','Fijos','Variables','Tributos','Neto'];
+ const ms=[...new Set([...ing.map(x=>x.fecha.slice(0,7)),...egr.map(x=>x.periodo)])].sort().reverse();
+ $('months').innerHTML=table(['Mes',...head],ms.map(m=>[per(m),...cols(totals(ing.filter(x=>x.fecha.startsWith(m)),egr.filter(x=>x.periodo===m)))]));
+ const ps=db.props.filter(p=>$('fp').value==='all'||p.id===$('fp').value);
+ $('props').innerHTML=table(['Inmueble',...head],ps.map(p=>[esc(p.nombre),...cols(totals(ing.filter(x=>x.prop===p.id),egr.filter(x=>x.prop===p.id)))]));
+ const by=(a,f)=>[...a].sort((x,y)=>y[f].localeCompare(x[f]));
+ $('la').innerHTML=rows(by(ing.filter(x=>x.canal==='airbnb'),'fecha'),'i');$('ld').innerHTML=rows(by(ing.filter(x=>x.canal==='directo'),'fecha'),'i');
+ const none='<p class="note">Quita el filtro de huésped para ver estos gastos.</p>';
+ for(const[k,el]of[['fijo','lf'],['variable','lv'],['tributo','lt']]){const l=egr.filter(x=>x.cat===k);
+  $(el).innerHTML=g?none:`<div class="row"><b>Total del bloque</b><div class="amt">${S(sum(l))}</div></div>`+rows(by(l,'periodo'),'e')}
+ for(const k of Object.keys(BASE))$('c-'+k).innerHTML=db.conceptos[k].map((c,i)=>`<button type="button" data-co="${k}:${i}" aria-label="Editar concepto ${esc(c)}">${esc(c)} ✎</button>`).join('');
+ $('ci').innerHTML=table(['Concepto','Airbnb','Fuera','Total'],db.conceptos.ingreso.map(c=>[c,ing.filter(x=>x.concepto===c)]).filter(r=>r[1].length).map(([c,l])=>{const t=totals(l,[]);return[esc(c),S(t.a),S(t.d),S(t.i)]}));
+ $('ir').innerHTML=irRows(ing).map(r=>`<div class="row"><div><b>IR ${per(r.per)}</b><small>${esc(pname(r.prop))} · base ${S(r.base)}</small></div><div class="amt">${S(r.monto)}</div></div>`).join('')||'<p class="note">Sin base imponible en este filtro.</p>';
+ document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===db.baseIR));
+ $('irw').textContent=db.baseIR==='total'?'Estimado según lo cobrado en cada mes. Verifica el importe en tu declaración.':'Solo simulación: los alquileres cobrados fuera de Airbnb también están gravados.';
+ $('last').textContent=db.respaldo?'Último respaldo exportado: '+fd(db.respaldo):'Aún no has exportado un respaldo.';
+ document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==tab);document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+}
+let onOk;
+function open_(title,fields,fn,okText='Guardar'){$('dt').textContent=title;$('derr').textContent='';$('ok').textContent=okText;
+ $('df').innerHTML=fields.map(f=>f.o?`<label>${f.l}<select name="${f.n}">${f.o.map(([v,t])=>`<option value="${esc(v)}"${v===f.v?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<label>${f.l}<input name="${f.n}" type="${f.t||'text'}" value="${esc(f.v)}" ${f.x||''}></label>`).join('');
+ onOk=fn;$('dlg').showModal()}
+$('frm').onsubmit=e=>{e.preventDefault();const err=onOk(Object.fromEntries(new FormData($('frm'))));if(err){$('derr').textContent=err;return}$('dlg').close();save();render()};
+$('no').onclick=()=>$('dlg').close();
+const money=s=>{s=String(s).replace(/S\/|\s/g,'');if(/^\d+,\d{1,2}$/.test(s))s=s.replace(',','.');else s=s.replace(/,(?=\d{3}(\D|$))/g,'');return/^\d+(\.\d{1,2})?$/.test(s)?+s:null};
+const curProp=()=>$('fp').value==='all'?db.props[0].id:$('fp').value;
+const propF=v=>({n:'prop',l:'Inmueble',o:db.props.map(p=>[p.id,p.nombre]),v});
+const montoF=v=>({n:'monto',l:'Monto (S/)',v:v??'',x:'inputmode="decimal" required'});
+function put(arr,old,o){if(old)Object.assign(old,o);else db[arr].push({id:uid(),...o})}
+const nuevoF={n:'nuevo',l:'+ Agregar nuevo concepto (opcional)',v:'',x:'placeholder="Escríbelo si no está en la lista"'};
+function formI(x){open_(x?'Editar ingreso':'Nuevo ingreso',[propF(x?.prop||curProp()),{n:'canal',l:'Canal',o:[['airbnb','Airbnb'],['directo','Fuera de plataforma']],v:x?.canal},{n:'concepto',l:'Concepto de ingreso',o:db.conceptos.ingreso.map(c=>[c,c]),v:x?.concepto},nuevoF,{n:'fecha',l:'Fecha de cobro',t:'date',v:x?.fecha||today(),x:'required'},montoF(x?.monto),{n:'huesped',l:'Huésped (opcional)',v:x?.huesped||'',x:'list="guests" placeholder="Huésped sin registrar"'},{n:'desde',l:'Inicio de estadía (opcional)',t:'date',v:x?.desde||''},{n:'hasta',l:'Fin de estadía (opcional)',t:'date',v:x?.hasta||''},{n:'medio',l:'Medio de pago (opcional)',v:x?.medio||'',x:'placeholder="Transferencia, efectivo, Yape…"'},{n:'nota',l:'Nota',v:x?.nota||''}],f=>{
+ const m=money(f.monto);if(m===null)return'Escribe un monto válido, por ejemplo 350.50';if(!isDate(f.fecha))return'Indica la fecha de cobro';if(f.desde&&f.hasta&&f.hasta<f.desde)return'El fin de estadía es anterior al inicio';
+ const{nuevo,...r}=f;put('ing',x,{...r,concepto:addC(db,'ingreso',nuevo)||f.concepto,monto:m,huesped:f.huesped.trim()||'Huésped sin registrar'});tab='ing';showPeriod(f.fecha,f.prop)})}
+function formE(x,bloque){const list=Object.keys(BLOQUE).flatMap(k=>db.conceptos[k].map(c=>[k+'|'+c,BLOQUE[k]+' · '+c]));
+ const sel=x?x.cat+'|'+x.concepto:bloque?bloque+'|'+db.conceptos[bloque][0]:undefined;
+ open_(x?'Editar egreso':'Nuevo egreso',[propF(x?.prop||curProp()),{n:'tipo',l:'Concepto',o:list,v:sel},nuevoF,{n:'bloque',l:'Bloque del concepto nuevo',o:Object.entries(BLOQUE),v:x?.cat||bloque||'fijo'},{n:'periodo',l:'Periodo',t:'month',v:x?.periodo||today().slice(0,7),x:'required placeholder="AAAA-MM"'},montoF(x?.monto),{n:'nota',l:'Nota',v:x?.nota||''}],f=>{
+ const m=money(f.monto);if(m===null)return'Escribe un monto válido';if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(f.periodo))return'Indica el periodo como AAAA-MM';
+ let[cat,c]=f.tipo.split(/\|(.*)/s);if(f.nuevo.trim()){cat=f.bloque;c=addC(db,cat,f.nuevo)}
+ put('egr',x,{prop:f.prop,cat,concepto:c,periodo:f.periodo,monto:m,nota:f.nota});tab='egr';showPeriod(f.periodo,f.prop)})}
+function formC(k){open_('Nuevo concepto: '+(BLOQUE[k]||'Ingreso'),[{n:'nombre',l:'Nombre del concepto',v:'',x:'required maxlength="60"'}],f=>{const n=f.nombre.trim();if(!n)return'Escribe un nombre';if(db.conceptos[k].some(c=>norm(c)===norm(n)))return'Ese concepto ya existe';addC(db,k,n);say('Concepto agregado')})}
+function editC(k,i){const old=db.conceptos[k][i],used=(k==='ingreso'?db.ing:db.egr.filter(x=>x.cat===k)).filter(x=>x.concepto===old),others=db.conceptos[k].filter(c=>c!==old);
+ const f=[{n:'accion',l:'Acción',o:[['ren','Renombrar'],['del','Eliminar']]},{n:'nombre',l:'Nombre (al renombrar)',v:old,x:'maxlength="60"'}];
+ if(used.length&&others.length)f.push({n:'destino',l:`Al eliminar, mover ${used.length} registro(s) a`,o:[['','Elige un concepto'],...others.map(c=>[c,c])]});
+ open_('Concepto: '+old,f,r=>{
+  if(r.accion==='ren'){const n=r.nombre.trim();if(!n)return'Escribe un nombre';if(others.some(c=>norm(c)===norm(n)))return'Ese concepto ya existe en este bloque';db.conceptos[k][i]=n;used.forEach(x=>x.concepto=n);say('Concepto renombrado')}
+  else{if(!others.length)return'Debe quedar al menos un concepto en el bloque';if(used.length&&!r.destino)return'Elige a qué concepto mover los registros';used.forEach(x=>x.concepto=r.destino);db.conceptos[k].splice(i,1);say('Concepto eliminado')}},'Aplicar')}
+// Muestra lo recién guardado aunque el filtro activo lo ocultara
+function showPeriod(d,prop){filters();if($('fp').value!=='all')$('fp').value=prop;if(!inPeriod(d)){$('fy').value='all';$('fm').value='all'}$('fg').value='';say('Guardado')}
+$('addI').onclick=()=>formI();$('addE').onclick=()=>formE();
+$('addP').onclick=()=>open_('Nuevo inmueble',[{n:'nombre',l:'Nombre',v:'',x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';const id=uid();db.props.push({id,nombre:f.nombre.trim()});filters();$('fp').value=id});
+$('editP').onclick=()=>{const p=db.props.find(p=>p.id===$('fp').value);if(!p){say('Elige un inmueble en el selector');return}open_('Renombrar inmueble',[{n:'nombre',l:'Nombre',v:p.nombre,x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';p.nombre=f.nombre.trim()})};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.nc)formC(b.dataset.nc);
+ if(b.dataset.co){const[k,i]=b.dataset.co.split(':');editC(k,+i)}
+ if(b.dataset.reg)formE(null,b.dataset.reg);
+ if(b.dataset.t){tab=b.dataset.t;render()}
+ if(b.dataset.b){db.baseIR=b.dataset.b;save();render()}
+ const ref=b.dataset.ed||b.dataset.rm;if(!ref)return;const[ty,id]=ref.split(':'),arr=ty==='i'?'ing':'egr',x=db[arr].find(v=>v.id===id);
+ if(b.dataset.ed)(ty==='i'?formI:formE)(x);else open_('¿Borrar registro de '+S(x.monto)+'?',[],()=>{db[arr]=db[arr].filter(v=>v!==x)},'Borrar')});
+['fp','fy','fm'].forEach(i=>$(i).onchange=render);$('fg').oninput=render;
+let dl=null;try{window.claude?.use('downloads').then(d=>dl=d)}catch(e){}
+async function download(name,text,type){try{if(dl)await dl.save({filename:name,data:text});else if(window.claude){say('La descarga no está disponible aquí. Usa "Copiar respaldo".');return false}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove()}return true}catch(e){say('No se completó la descarga');return false}}
+$('exp').onclick=async()=>{const d=today();if(await download(`urban-spring-respaldo-${d}.json`,JSON.stringify({...db,respaldo:d},null,1),'application/json')){db.respaldo=d;save();render()}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));say('Respaldo copiado')}catch(e){say('No se pudo copiar')}};
+$('csv').onclick=()=>{const{ing,egr}=data(),q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+ const l=[['Tipo','Inmueble','Fecha/Periodo','Tipo de canal','Concepto','Huésped','Monto'],...ing.map(x=>['Ingreso',pname(x.prop),x.fecha,x.canal,x.concepto,x.huesped,x.monto]),...egr.map(x=>[x.cat,pname(x.prop),x.periodo,'',x.concepto,'',x.monto]),...irRows(ing).map(r=>['IR estimado',pname(r.prop),r.per,'','IR 5%','',r.monto])];
+ download('urban-spring.csv','﻿'+l.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
+$('imp').onclick=async()=>{let d;try{const f=$('file').files[0];d=JSON.parse(f?await f.text():$('paste').value);if(!valid(d))throw 0;migrate(d)}catch(e){say('El respaldo no es válido');return}
+ open_(`Importar ${d.ing.length} ingresos y ${d.egr.length} egresos`,[{n:'modo',l:'Cómo importar',o:[['merge','Combinar (el archivo prevalece)'],['replace','Reemplazar todo']]}],f=>{if(f.modo==='replace'){db=d;locked=false}else{for(const k of['props','ing','egr']){const m=new Map(db[k].map(x=>[x.id,x]));d[k].forEach(x=>m.set(x.id,x));db[k]=[...m.values()]}for(const k in BASE)d.conceptos[k].forEach(c=>addC(db,k,c));migrate(db)}$('file').value='';$('paste').value='';tab='res';say('Respaldo importado')},'Importar')};
+render();
+if(locked)say('No se pudo leer lo guardado en este navegador; no se sobrescribirá.');
+</script>
+<script>
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+ navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>say('Lista para usar sin conexión')).catch(()=>say('No se pudo activar el modo sin conexión'));
+ navigator.storage?.persist?.().catch(()=>{});
+}
+</script>
+</body>
+</html>
