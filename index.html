@@ -42,19 +42,22 @@ h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:
 <body>
 <header><div class="w brand"><img src="logo-simbolo.png" alt="" width="60" height="60"><img src="logo-nombre.png" alt="Rentaly Control" height="48" class="nombre"></div></header>
 <main class="w">
- <div class="grid">
-  <label>Propiedad<select id="fp"></select></label>
+ <div class="card" id="empty" hidden><h2>Aún no tienes alojamientos</h2>
+  <p class="note">Crea el primero para empezar a registrar ingresos, egresos y ver tus resultados.</p>
+  <div class="actions"><button class="pri" id="crear">Crear alojamiento</button><button id="restaurar">Importar un respaldo</button></div></div>
+ <div class="grid" id="filtros">
+  <label>Alojamiento<select id="fp"></select></label>
   <label>Año<select id="fy"></select></label>
   <label>Mes<select id="fm"></select></label>
   <label>Huésped<input id="fg" list="guests" placeholder="Todos"><datalist id="guests"></datalist></label>
  </div>
- <div class="actions"><button id="addP">+ Inmueble</button><button id="editP">Renombrar</button><button class="pri" id="addI">+ Ingreso</button><button class="pri" id="addE">+ Egreso</button></div>
+ <div class="actions" id="barra"><button id="addP">+ Alojamiento</button><button id="editP">Renombrar</button><button class="pri" id="addI">+ Ingreso</button><button class="pri" id="addE">+ Egreso</button></div>
  <nav role="tablist"><button data-t="res">Resumen</button><button data-t="ing">Ingresos</button><button data-t="egr">Egresos</button><button data-t="bak">Respaldo</button></nav>
 
  <section id="res">
   <div class="kpis" id="kpis"></div>
   <div class="card"><h2>Detalle por mes</h2><div class="scroll" id="months"></div></div>
-  <div class="card"><h2>Por inmueble</h2><div class="scroll" id="props"></div></div>
+  <div class="card"><h2>Por alojamiento</h2><div class="scroll" id="props"></div></div>
  </section>
  <section id="ing">
   <div class="card"><h2>Conceptos de ingreso</h2>
@@ -112,9 +115,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const S=n=>(n<0?'-':'')+'S/ '+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2=n=>Math.round((n+Number.EPSILON)*100)/100,sum=a=>r2(a.reduce((t,x)=>t+x.monto,0));
 const copyBase=()=>JSON.parse(JSON.stringify(BASE));
-const fresh=()=>({version:1,baseIR:'total',props:[{id:'urban-spring',nombre:'Urban Spring'}],ing:[],egr:[],conceptos:copyBase(),respaldo:null});
+const fresh=()=>({version:1,baseIR:'total',props:[],ing:[],egr:[],conceptos:copyBase(),respaldo:null});
 const isDate=s=>/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s),isId=s=>/^[\w-]{1,60}$/.test(s);
-function valid(d){return d&&d.version===1&&['total','airbnb'].includes(d.baseIR)&&Array.isArray(d.props)&&d.props.length&&Array.isArray(d.ing)&&Array.isArray(d.egr)
+function valid(d){return d&&d.version===1&&['total','airbnb'].includes(d.baseIR)&&Array.isArray(d.props)&&Array.isArray(d.ing)&&Array.isArray(d.egr)
  &&d.props.every(p=>isId(p.id)&&typeof p.nombre==='string')
  &&d.ing.every(x=>isId(x.id)&&isId(x.prop)&&['airbnb','directo'].includes(x.canal)&&isDate(x.fecha)&&Number.isFinite(x.monto)&&x.monto>=0)
  &&d.egr.every(x=>isId(x.id)&&isId(x.prop)&&['operativo','fijo','variable','tributo'].includes(x.cat)&&typeof x.concepto==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.periodo)&&Number.isFinite(x.monto)&&x.monto>=0)
@@ -125,7 +128,7 @@ function addC(d,k,n){n=String(n).trim();if(!n)return'';const f=d.conceptos[k].fi
 // Adapta registros anteriores sin eliminar ninguno
 function migrate(d){const v1=!d.conceptos;d.conceptos=d.conceptos||copyBase();
  d.egr.forEach(x=>{if(x.cat==='operativo'){x.cat=['Internet','Jardinería'].includes(x.concepto)?'fijo':'variable'}x.concepto=addC(d,x.cat,(v1&&RENOMBRE[x.concepto])||x.concepto)||addC(d,x.cat,SIN)});
- d.ing.forEach(x=>{x.concepto=addC(d,'ingreso',x.concepto||SIN)||addC(d,'ingreso',SIN)});return d}
+ d.ing.forEach(x=>{x.concepto=addC(d,'ingreso',x.concepto||SIN)||addC(d,'ingreso',SIN)});if(![...d.ing,...d.egr].some(x=>x.prop==='urban-spring'))d.props=d.props.filter(p=>!(p.id==='urban-spring'&&p.nombre==='Urban Spring'));return d}
 let db=fresh(),locked=false,tab='res';
 try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(valid(d)){if(!d.conceptos&&!localStorage.getItem(KEY+'.antes'))localStorage.setItem(KEY+'.antes',raw);db=migrate(d)}else locked=true}}catch(e){locked=true}
 function say(t){const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,4500)}
@@ -133,7 +136,7 @@ function save(){if(locked){say('No se pudo leer o guardar el almacenamiento. Exp
 
 function opts(sel,list,val){sel.innerHTML=list.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');sel.value=list.some(o=>o[0]===val)?val:list[0][0]}
 function filters(){
- opts($('fp'),[...db.props.map(p=>[p.id,p.nombre]),['all','Todas (consolidado)']],$('fp').value||db.props[0].id);
+ opts($('fp'),[...db.props.map(p=>[p.id,p.nombre]),['all','Todas (consolidado)']],$('fp').value||db.props[0]?.id);
  const ys=[...new Set([today().slice(0,4),...db.ing.map(x=>x.fecha.slice(0,4)),...db.egr.map(x=>x.periodo.slice(0,4))])].sort().reverse();
  opts($('fy'),[...ys.map(y=>[y,y]),['all','Todos']],$('fy').value||today().slice(0,4));
  opts($('fm'),[['all','Todos'],...MES.map((m,i)=>[String(i+1).padStart(2,'0'),m])],$('fm').value||'all');
@@ -147,7 +150,7 @@ function irRows(ing){const m={};ing.forEach(x=>{if(db.baseIR==='airbnb'&&x.canal
  return Object.entries(m).map(([k,b])=>{const[per,prop]=k.split('|');return{per,prop,base:r2(b),monto:r2(b*.05)}}).sort((a,b)=>b.per.localeCompare(a.per))}
 function totals(ing,egr){const a=sum(ing.filter(x=>x.canal==='airbnb')),d=sum(ing.filter(x=>x.canal==='directo')),fi=sum(egr.filter(x=>x.cat==='fijo')),va=sum(egr.filter(x=>x.cat==='variable')),op=r2(fi+va),tr=sum(egr.filter(x=>x.cat==='tributo')),ir=sum(irRows(ing));
  return{a,d,i:r2(a+d),fi,va,op,tr,ir,t:r2(tr+ir),n:r2(a+d-op-tr-ir)}}
-const pname=id=>db.props.find(p=>p.id===id)?.nombre||'Sin inmueble';
+const pname=id=>db.props.find(p=>p.id===id)?.nombre||'Sin alojamiento';
 const per=p=>MES[+p.slice(5,7)-1]+' '+p.slice(0,4);
 const fd=d=>d?d.split('-').reverse().join('/'):'';
 function rows(list,type){if(!list.length)return'<p class="note">Sin registros en este filtro.</p>';
@@ -163,7 +166,7 @@ function render(){filters();const{g,ing,egr}=data(),t=totals(ing,egr);
  const ms=[...new Set([...ing.map(x=>x.fecha.slice(0,7)),...egr.map(x=>x.periodo)])].sort().reverse();
  $('months').innerHTML=table(['Mes',...head],ms.map(m=>[per(m),...cols(totals(ing.filter(x=>x.fecha.startsWith(m)),egr.filter(x=>x.periodo===m)))]));
  const ps=db.props.filter(p=>$('fp').value==='all'||p.id===$('fp').value);
- $('props').innerHTML=table(['Inmueble',...head],ps.map(p=>[esc(p.nombre),...cols(totals(ing.filter(x=>x.prop===p.id),egr.filter(x=>x.prop===p.id)))]));
+ $('props').innerHTML=table(['Alojamiento',...head],ps.map(p=>[esc(p.nombre),...cols(totals(ing.filter(x=>x.prop===p.id),egr.filter(x=>x.prop===p.id)))]));
  const by=(a,f)=>[...a].sort((x,y)=>y[f].localeCompare(x[f]));
  $('la').innerHTML=rows(by(ing.filter(x=>x.canal==='airbnb'),'fecha'),'i');$('ld').innerHTML=rows(by(ing.filter(x=>x.canal==='directo'),'fecha'),'i');
  const none='<p class="note">Quita el filtro de huésped para ver estos gastos.</p>';
@@ -175,7 +178,8 @@ function render(){filters();const{g,ing,egr}=data(),t=totals(ing,egr);
  document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===db.baseIR));
  $('irw').textContent=db.baseIR==='total'?'Estimado según lo cobrado en cada mes. Verifica el importe en tu declaración.':'Solo simulación: los alquileres cobrados fuera de Airbnb también están gravados.';
  $('last').textContent=db.respaldo?'Último respaldo exportado: '+fd(db.respaldo):'Aún no has exportado un respaldo.';
- document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==tab);document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+ const vacio=!db.props.length;$('empty').hidden=!vacio;$('filtros').hidden=$('barra').hidden=document.querySelector('nav').hidden=vacio;
+ document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==(vacio&&tab!=='bak'?'':tab));document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
 }
 let onOk;
 function open_(title,fields,fn,okText='Guardar'){$('dt').textContent=title;$('derr').textContent='';$('ok').textContent=okText;
@@ -185,7 +189,7 @@ $('frm').onsubmit=e=>{e.preventDefault();const err=onOk(Object.fromEntries(new F
 $('no').onclick=()=>$('dlg').close();
 const money=s=>{s=String(s).replace(/S\/|\s/g,'');if(/^\d+,\d{1,2}$/.test(s))s=s.replace(',','.');else s=s.replace(/,(?=\d{3}(\D|$))/g,'');return/^\d+(\.\d{1,2})?$/.test(s)?+s:null};
 const curProp=()=>$('fp').value==='all'?db.props[0].id:$('fp').value;
-const propF=v=>({n:'prop',l:'Inmueble',o:db.props.map(p=>[p.id,p.nombre]),v});
+const propF=v=>({n:'prop',l:'Alojamiento',o:db.props.map(p=>[p.id,p.nombre]),v});
 const montoF=v=>({n:'monto',l:'Monto (S/)',v:v??'',x:'inputmode="decimal" required'});
 function put(arr,old,o){if(old)Object.assign(old,o);else db[arr].push({id:uid(),...o})}
 const nuevoF={n:'nuevo',l:'+ Agregar nuevo concepto (opcional)',v:'',x:'placeholder="Escríbelo si no está en la lista"'};
@@ -208,8 +212,9 @@ function editC(k,i){const old=db.conceptos[k][i],used=(k==='ingreso'?db.ing:db.e
 // Muestra lo recién guardado aunque el filtro activo lo ocultara
 function showPeriod(d,prop){filters();if($('fp').value!=='all')$('fp').value=prop;if(!inPeriod(d)){$('fy').value='all';$('fm').value='all'}$('fg').value='';say('Guardado')}
 $('addI').onclick=()=>formI();$('addE').onclick=()=>formE();
-$('addP').onclick=()=>open_('Nuevo inmueble',[{n:'nombre',l:'Nombre',v:'',x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';const id=uid();db.props.push({id,nombre:f.nombre.trim()});filters();$('fp').value=id});
-$('editP').onclick=()=>{const p=db.props.find(p=>p.id===$('fp').value);if(!p){say('Elige un inmueble en el selector');return}open_('Renombrar inmueble',[{n:'nombre',l:'Nombre',v:p.nombre,x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';p.nombre=f.nombre.trim()})};
+$('restaurar').onclick=()=>{tab='bak';render()};
+$('crear').onclick=$('addP').onclick=()=>open_('Crear alojamiento',[{n:'nombre',l:'Nombre',v:'',x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';const id=uid();db.props.push({id,nombre:f.nombre.trim()});filters();$('fp').value=id;tab='res'});
+$('editP').onclick=()=>{const p=db.props.find(p=>p.id===$('fp').value);if(!p){say('Elige un alojamiento en el selector');return}open_('Renombrar alojamiento',[{n:'nombre',l:'Nombre',v:p.nombre,x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';p.nombre=f.nombre.trim()})};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.nc)formC(b.dataset.nc);
  if(b.dataset.co){const[k,i]=b.dataset.co.split(':');editC(k,+i)}
@@ -224,7 +229,7 @@ async function download(name,text,type){try{if(dl)await dl.save({filename:name,d
 $('exp').onclick=async()=>{const d=today();if(await download(`rentaly-control-respaldo-${d}.json`,JSON.stringify({...db,respaldo:d},null,1),'application/json')){db.respaldo=d;save();render()}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));say('Respaldo copiado')}catch(e){say('No se pudo copiar')}};
 $('csv').onclick=()=>{const{ing,egr}=data(),q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
- const l=[['Tipo','Inmueble','Fecha/Periodo','Tipo de canal','Concepto','Huésped','Monto'],...ing.map(x=>['Ingreso',pname(x.prop),x.fecha,x.canal,x.concepto,x.huesped,x.monto]),...egr.map(x=>[x.cat,pname(x.prop),x.periodo,'',x.concepto,'',x.monto]),...irRows(ing).map(r=>['IR estimado',pname(r.prop),r.per,'','IR 5%','',r.monto])];
+ const l=[['Tipo','Alojamiento','Fecha/Periodo','Tipo de canal','Concepto','Huésped','Monto'],...ing.map(x=>['Ingreso',pname(x.prop),x.fecha,x.canal,x.concepto,x.huesped,x.monto]),...egr.map(x=>[x.cat,pname(x.prop),x.periodo,'',x.concepto,'',x.monto]),...irRows(ing).map(r=>['IR estimado',pname(r.prop),r.per,'','IR 5%','',r.monto])];
  download('rentaly-control.csv','﻿'+l.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
 $('imp').onclick=async()=>{let d;try{const f=$('file').files[0];d=JSON.parse(f?await f.text():$('paste').value);if(!valid(d))throw 0;migrate(d)}catch(e){say('El respaldo no es válido');return}
  open_(`Importar ${d.ing.length} ingresos y ${d.egr.length} egresos`,[{n:'modo',l:'Cómo importar',o:[['merge','Combinar (el archivo prevalece)'],['replace','Reemplazar todo']]}],f=>{if(f.modo==='replace'){db=d;locked=false}else{for(const k of['props','ing','egr']){const m=new Map(db[k].map(x=>[x.id,x]));d[k].forEach(x=>m.set(x.id,x));db[k]=[...m.values()]}for(const k in BASE)d.conceptos[k].forEach(c=>addC(db,k,c));migrate(db)}$('file').value='';$('paste').value='';tab='res';say('Respaldo importado')},'Importar')};
