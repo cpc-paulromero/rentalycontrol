@@ -301,13 +301,13 @@ function put(arr,old,o){if(old)Object.assign(old,o);else db[arr].push({id:uid(),
 const nuevoF={n:'nuevo',l:'+ Agregar nuevo concepto (opcional)',v:'',x:'placeholder="Escríbelo si no está en la lista"'};
 function formI(x){open_(x?'Editar reserva / ingreso':'Nueva reserva / ingreso',[propF(x?.prop||curProp()),{n:'canal',l:'Canal',o:[['airbnb','Airbnb'],['directo','Fuera de plataforma']],v:x?.canal},{n:'concepto',l:'Concepto de ingreso',o:db.conceptos.ingreso.map(c=>[c,c]),v:x?.concepto},nuevoF,{n:'fecha',l:'Fecha de cobro',t:'date',v:x?.fecha||today(),x:'required'},montoF(x?.monto),{n:'huesped',l:'Huésped (opcional)',v:x?.huesped||'',x:'list="guests" placeholder="Huésped sin registrar"'},{n:'desde',l:'Inicio de estadía (opcional)',t:'date',v:x?.desde||''},{n:'hasta',l:'Fin de estadía (opcional)',t:'date',v:x?.hasta||''},{n:'medio',l:'Medio de pago (opcional)',v:x?.medio||'',x:'placeholder="Transferencia, efectivo, Yape…"'},{n:'nota',l:'Nota',v:x?.nota||''},{n:'mas',l:'Después de guardar',o:[['no','Solo guardar'],['si','Agregar un cobro adicional a esta reserva']]}],f=>{
  const m=money(f.monto);if(m===null)return'Escribe un monto válido, por ejemplo 350.50';if(!isDate(f.fecha))return'Indica la fecha de cobro';if(f.desde&&f.hasta&&f.hasta<f.desde)return'El fin de estadía es anterior al inicio';
- const{nuevo,mas,...r}=f;put('ing',x,{...r,concepto:addC(db,'ingreso',nuevo)||f.concepto,monto:m,huesped:f.huesped.trim()||'Huésped sin registrar'});tab='ing';showPeriod(f.fecha,f.prop);if(mas==='si'){const id=(x||db.ing[db.ing.length-1]).id;luego=()=>formCargo(id)}})}
+ const{nuevo,mas,...r}=f;put('ing',x,{...r,concepto:addC(db,'ingreso',nuevo)||f.concepto,monto:m,huesped:f.huesped.trim()||'Huésped sin registrar'});tab='ing';showPeriod(f.fecha,f.prop,!!x);if(mas==='si'){const id=(x||db.ing[db.ing.length-1]).id;luego=()=>formCargo(id)}})}
 function formE(x,bloque){const list=Object.keys(BLOQUE).flatMap(k=>db.conceptos[k].map(c=>[k+'|'+c,BLOQUE[k]+' · '+c]));
  const sel=x?x.cat+'|'+x.concepto:bloque?bloque+'|'+db.conceptos[bloque][0]:undefined;
  open_(x?'Editar egreso':'Nuevo egreso',[propF(x?.prop||curProp()),{n:'tipo',l:'Concepto',o:list,v:sel},nuevoF,{n:'bloque',l:'Bloque del concepto nuevo',o:Object.entries(BLOQUE),v:x?.cat||bloque||'fijo'},{n:'periodo',l:'Periodo',t:'month',v:x?.periodo||today().slice(0,7),x:'required placeholder="AAAA-MM"'},montoF(x?.monto),{n:'nota',l:'Nota',v:x?.nota||''}],f=>{
  const m=money(f.monto);if(m===null)return'Escribe un monto válido';if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(f.periodo))return'Indica el periodo como AAAA-MM';
  let[cat,c]=f.tipo.split(/\|(.*)/s);if(f.nuevo.trim()){cat=f.bloque;c=addC(db,cat,f.nuevo)}
- put('egr',x,{prop:f.prop,cat,concepto:c,periodo:f.periodo,monto:m,nota:f.nota});tab='egr';showPeriod(f.periodo,f.prop)})}
+ put('egr',x,{prop:f.prop,cat,concepto:c,periodo:f.periodo,monto:m,nota:f.nota});tab='egr';showPeriod(f.periodo,f.prop,!!x)})}
 function formC(k){open_('Nuevo concepto: '+(BLOQUE[k]||'Ingreso'),[{n:'nombre',l:'Nombre del concepto',v:'',x:'required maxlength="60"'}],f=>{const n=f.nombre.trim();if(!n)return'Escribe un nombre';if(db.conceptos[k].some(c=>norm(c)===norm(n)))return'Ese concepto ya existe';addC(db,k,n);say('Concepto agregado')})}
 function editC(k,i){const old=db.conceptos[k][i],used=(k==='ingreso'?db.ing:db.egr.filter(x=>x.cat===k)).filter(x=>x.concepto===old),others=db.conceptos[k].filter(c=>c!==old);
  const f=[{n:'accion',l:'Acción',o:[['ren','Renombrar'],['del','Eliminar']]},{n:'nombre',l:'Nombre (al renombrar)',v:old,x:'maxlength="60"'}];
@@ -355,7 +355,7 @@ function formCargo(rid,x){const r=db.ing.find(i=>i.id===rid);if(!r)return;
  open_((x?'Editar cobro · ':'Cobro adicional · ')+r.huesped,[{n:'concepto',l:'Concepto',o:lista.map(c=>[c,c]),v:x?.concepto},{n:'nuevo',l:'+ Otro concepto (opcional)',v:''},{n:'computa',l:'¿Suma a mis ingresos?',o:[['','Elige una opción'],['si','Sí, está ligado a la estadía'],['no','No, no es ingreso mío']],v:x?(x.computa?'si':'no'):'si'},{n:'canal',l:'Se cobra por',o:[['airbnb','Airbnb'],['directo','Fuera de plataforma']],v:x?.canal||r.canal},{n:'medio',l:'Medio de pago (opcional)',v:x?.medio||'',x:'placeholder="Yape, efectivo, transferencia…"'},{n:'fecha',l:'Fecha de cobro',t:'date',v:x?.fecha||r.fecha,x:'required'},montoF(x?.monto),{n:'nota',l:'Nota',v:x?.nota||''}],f=>{
   const m=money(f.monto);if(m===null)return'Escribe un monto válido';if(!isDate(f.fecha))return'Indica la fecha de cobro';if(!f.computa)return'Indica si este cobro suma a tus ingresos';
   const n=f.nuevo.trim(),concepto=n?(lista.find(c=>norm(c)===norm(n))||n):f.concepto;
-  put('cargos',x,{ingreso_id:rid,concepto,computa:f.computa==='si',canal:f.canal,medio:f.medio.trim(),fecha:f.fecha,monto:m,nota:f.nota});tab='ing';showPeriod(f.fecha,r.prop)});
+  put('cargos',x,{ingreso_id:rid,concepto,computa:f.computa==='si',canal:f.canal,medio:f.medio.trim(),fecha:f.fecha,monto:m,nota:f.nota});tab='ing';showPeriod(f.fecha,r.prop,!!x)});
  const q=k=>$('frm').elements[k];q('concepto').onchange=()=>q('computa').value=tipo(q('concepto').value);
  q('nuevo').oninput=()=>q('computa').value=q('nuevo').value.trim()?'':tipo(q('concepto').value)}
 // ---------- Maestro de marcas (se edita en borrador y se confirma con Guardar)
@@ -489,7 +489,7 @@ $('txbtn').onclick=()=>$('txfile').click();
 $('txfile').onchange=async()=>{const f=$('txfile').files[0];if(!f)return;try{const b=await f.arrayBuffer();let t=new TextDecoder().decode(b);if(t.includes('�'))t=new TextDecoder('windows-1252').decode(b);if(/^��|\0/.test(t))t=new TextDecoder('utf-16le').decode(b);
  const d=leeTXT(t);if(!d.celdas.length)throw'No encontré montos negativos para importar';formTXT(d)}catch(e){say(typeof e==='string'?e:'No se pudo leer el archivo')}$('txfile').value=''};
 // Muestra lo recién guardado aunque el filtro activo lo ocultara
-function showPeriod(d,prop){filters();if($('fp').value!=='all')$('fp').value=prop;if(!inPeriod(d)){$('fy').value='all';$('fm').value='all'}$('fg').value='';say('Guardado')}
+function showPeriod(d,prop,keep){if(keep){say('Guardado');return}filters();if($('fp').value!=='all')$('fp').value=prop;if(!inPeriod(d)){$('fy').value='all';$('fm').value='all'}$('fg').value='';say('Guardado')}
 $('addI').onclick=()=>formI();$('addE').onclick=()=>formE();
 $('restaurar').onclick=()=>{tab='bak';render()};
 $('crear').onclick=$('addP').onclick=()=>open_('Crear alojamiento',[{n:'nombre',l:'Nombre',v:'',x:'required'}],f=>{if(!f.nombre.trim())return'Escribe un nombre';const id=uid();db.props.push({id,nombre:f.nombre.trim()});filters();$('fp').value=id;tab='res'});
