@@ -103,7 +103,7 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
    <h3>Renta de 1.ª categoría SUNAT (5%)</h3>
    <div class="sw"><button id="bt" data-b="total">Total de ingresos</button><button id="ba" data-b="airbnb">Solo Airbnb</button></div>
    <p class="note warn" id="irw"></p><div id="ir"></div>
-   <h3>Arbitrios, predial y otros</h3>
+   <h3>Predial, arbitrios y otros</h3>
    <div class="actions"><button class="pri" data-reg="tributo">+ Registrar</button><button data-nc="tributo">+ Agregar nuevo concepto</button></div>
    <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-tributo"></div></details>
    <div id="lt"></div></div>
@@ -137,9 +137,10 @@ const KEY='urbanspring.v1',$=id=>document.getElementById(id);
 const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'];
 const BASE={fijo:['Mantenimiento de ascensor','Internet','Jardinería','Caja chica','Conserjería','Cuota extraordinaria'],
  variable:['Luz del edificio (áreas comunes)','Luz del departamento','Agua del edificio (áreas comunes)','Agua del departamento'],
- tributo:['Arbitrios municipales','Impuesto Predial'],
+ tributo:['Impuesto predial y arbitrios municipales'],
  ingreso:['Alquiler por estadía','Salida tardía (late check-out)']};
 const BLOQUE={fijo:'Gasto fijo',variable:'Gasto variable',tributo:'Tributo'},SIN='Sin clasificar';
+const UNI='Impuesto predial y arbitrios municipales',VIEJOS=['Arbitrios municipales','Impuesto Predial','Arbitrios'];
 const RENOMBRE={'Luz de áreas comunes':'Luz del edificio (áreas comunes)','Agua de áreas comunes':'Agua del edificio (áreas comunes)','Arbitrios':'Arbitrios municipales'};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -175,6 +176,7 @@ function migrate(d){const v1=!d.conceptos;if(d.reservaPct===undefined)d.reservaP
  if(!d.cargos&&d.conceptos)d.conceptos.ingreso=d.conceptos.ingreso.filter(c=>!['Limpieza cobrada al huésped','Garantía retenida'].includes(c)||d.ing.some(x=>x.concepto===c));
  d.cargos=(d.cargos||[]).filter(c=>d.ing.some(i=>i.id===c.ingreso_id));d.marcas=d.marcas||semilla();d.fichas=d.fichas||[];d.inventario=d.inventario||[];d.conceptos=d.conceptos||copyBase();
  d.egr.forEach(x=>{if(x.cat==='operativo'){x.cat=['Internet','Jardinería'].includes(x.concepto)?'fijo':'variable'}x.concepto=addC(d,x.cat,(v1&&RENOMBRE[x.concepto])||x.concepto)||addC(d,x.cat,SIN)});
+ d.egr.forEach(x=>{if(x.cat==='tributo'&&VIEJOS.some(v=>norm(v)===norm(x.concepto)))x.concepto=UNI});d.conceptos.tributo=d.conceptos.tributo.filter(c=>!VIEJOS.some(v=>norm(v)===norm(c)));addC(d,'tributo',UNI);
  d.ing.forEach(x=>{x.concepto=addC(d,'ingreso',x.concepto||SIN)||addC(d,'ingreso',SIN)});if(![...d.ing,...d.egr].some(x=>x.prop==='urban-spring')&&![...d.fichas,...d.inventario].some(x=>x.propiedad_id==='urban-spring'))d.props=d.props.filter(p=>!(p.id==='urban-spring'&&p.nombre==='Urban Spring'));return d}
 let db=fresh(),locked=false,tab='res';
 try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(valid(d)){if(!d.conceptos&&!localStorage.getItem(KEY+'.antes'))localStorage.setItem(KEY+'.antes',raw);db=migrate(d)}else locked=true}}catch(e){locked=true}
@@ -453,7 +455,7 @@ function leeMonto(v){let t=v.replace(/s\/\.?|\s|"/gi,'').replace(/−|–/g,'-')
  if(!/^\d[\d.,]*$/.test(t))return NaN;const p=Math.max(t.lastIndexOf('.'),t.lastIndexOf(',')),dec=p>=0&&t.length-p-1<=2;t=dec?t.slice(0,p).replace(/[.,]/g,'')+'.'+t.slice(p+1):t.replace(/[.,]/g,'');return(neg?-1:1)*Number(t)}
 const esIR=c=>/impuesto (a la |de )?renta|impuesto sunat|^sunat$|^i\.?r\.?(\s|$)|renta de (1|primera)|primera categoria|1ra\.? categoria/.test(norm(c));
 const ALIAS=[[/ascensor/,'Mantenimiento de ascensor'],[/jardiner/,'Jardinería'],[/caja chica/,'Caja chica'],[/conserjer/,'Conserjería'],[/cuota extra/,'Cuota extraordinaria'],[/^internet/,'Internet'],
- [/^luz.*(edif|comun)/,'Luz del edificio (áreas comunes)'],[/^luz/,'Luz del departamento'],[/^agua.*(edif|comun)/,'Agua del edificio (áreas comunes)'],[/^agua/,'Agua del departamento'],[/arbitrio/,'Arbitrios municipales'],[/predial/,'Impuesto Predial']];
+ [/^luz.*(edif|comun)/,'Luz del edificio (áreas comunes)'],[/^luz/,'Luz del departamento'],[/^agua.*(edif|comun)/,'Agua del edificio (áreas comunes)'],[/^agua/,'Agua del departamento'],[/arbitrio|predial/,UNI]];
 const canon=c=>{const n=norm(c),a=ALIAS.find(([r])=>r.test(n));return a?a[1]:c};
 const SECC=[[/fijo/,'fijo'],[/variable/,'variable'],[/tribut|impuesto/,'tributo']];
 function leeTXT(texto){const L=texto.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(L.length<2)throw'El archivo necesita una fila de meses y al menos una de gastos';
@@ -510,13 +512,13 @@ function repFilas(){const p=$('fp').value,props=db.props.filter(x=>p==='all'||x.
  irRows(todos).forEach(x=>add(g(x.per),'cobIR',x.monto));
  if(db.baseIR==='total'){const con=new Set(irCalc(todosIngresos()).map(x=>x.per+'|'+x.prop));db.ajustesIR.filter(a=>ids.has(a.prop)&&!con.has(a.per+'|'+a.prop)).forEach(a=>{const m=g(a.per);add(m,'ir',a.monto);add(m,'cobIR',a.monto)})}
  const mp=new Map(db.ing.map(r=>[r.id,r]));db.cargos.filter(c=>!c.computa&&mp.has(c.ingreso_id)&&ids.has(mp.get(c.ingreso_id).prop)).forEach(c=>add(g(c.fecha.slice(0,7)),'exc',c.monto));
- db.egr.filter(e=>ids.has(e.prop)).forEach(e=>{const m=g(e.periodo),n=norm(e.concepto);if(e.cat==='tributo')add(m,/arbitrio/.test(n)?'arb':/predial/.test(n)?'pre':'otr',e.monto);else add(m,e.cat==='variable'?'va':'fi',e.monto)});
+ db.egr.filter(e=>ids.has(e.prop)).forEach(e=>{const m=g(e.periodo),n=norm(e.concepto);if(e.cat==='tributo')add(m,/arbitrio|predial/.test(n)?'arb':'otr',e.monto);else add(m,e.cat==='variable'?'va':'fi',e.monto)});
  const ks=[...M.keys()].sort();if(!ks.length)return[];const out=[],hoy=today(),cur=hoy.slice(0,7);
  for(let[y,m]=ks[0].split('-').map(Number);;){const k=`${y}-${String(m).padStart(2,'0')}`;if(k>ks.at(-1))break;const o=M.get(k)||g(k);
   o.disp=k<cur?dMes(k)*props.length:k===cur?+hoy.slice(8)*props.length:0;out.push(derive(o));if(++m>12){m=1;y++}}
  return out}
 const dMes=k=>new Date(+k.slice(0,4),+k.slice(5,7),0).getDate();
-const CONC=[['Noches vendidas','noches','n'],['Ingresos Airbnb','a'],['Ingresos por fuera (directos)','d'],['Total ingresos','ing','t'],['Gastos fijos','fi'],['Gastos variables','va'],['Total gastos','gas','t'],['SUNAT · IR 1.ª categoría','ir'],['Arbitrios municipales','arb'],['Impuesto predial','pre'],['Otros tributos','otr'],['Total impuestos y tributos','trib','t'],['Utilidad neta','ut','t']];
+const CONC=[['Noches vendidas','noches','n'],['Ingresos Airbnb','a'],['Ingresos por fuera (directos)','d'],['Total ingresos','ing','t'],['Gastos fijos','fi'],['Gastos variables','va'],['Total gastos','gas','t'],['SUNAT · IR 1.ª categoría','ir'],['Impuesto predial y arbitrios municipales','arb'],['Otros tributos','otr'],['Total impuestos y tributos','trib','t'],['Utilidad neta','ut','t']];
 const sel=(n,o,v)=>`<select data-rs="${n}">${o.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('')}</select>`;
 function chartFin(rows){const W=Math.max(340,rows.length*46+50),H=230,L=42,B=26,T=10,iw=W-L-6,ih=H-B-T,mx=Math.max(1,...rows.flatMap(r=>[r.ing,r.gas+r.trib,r.ut])),mn=Math.min(0,...rows.map(r=>r.ut));
  const Y=v=>T+ih*(1-(v-mn)/(mx-mn)),sw=iw/rows.length;let g='';
