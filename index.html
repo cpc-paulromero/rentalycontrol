@@ -101,8 +101,7 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
    <div id="lv"></div></div>
  <div class="card"><h2>C. Tributos e impuestos</h2>
    <h3>Renta de 1.ª categoría SUNAT (5%)</h3>
-   <div class="sw"><button id="bt" data-b="total">Total de ingresos</button><button id="ba" data-b="airbnb">Solo Airbnb</button></div>
-   <p class="note warn" id="irw"></p><div id="ir"></div>
+      <p class="note warn" id="irw"></p><div id="ir"></div>
    <h3>Predial, arbitrios y otros</h3>
    <div class="actions"><button class="pri" data-reg="tributo">+ Registrar</button><button data-nc="tributo">+ Agregar nuevo concepto</button></div>
    <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-tributo"></div></details>
@@ -171,7 +170,7 @@ const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerC
 // Devuelve el nombre ya existente o agrega el nuevo
 function addC(d,k,n){n=String(n).trim();if(!n)return'';const f=d.conceptos[k].find(c=>norm(c)===norm(n));if(f)return f;d.conceptos[k].push(n);return n}
 // Adapta registros anteriores sin eliminar ninguno
-function migrate(d){const v1=!d.conceptos;if(d.reservaPct===undefined)d.reservaPct=5;d.ajustesIR=d.ajustesIR||[];
+function migrate(d){const v1=!d.conceptos;d.baseIR='total';if(d.reservaPct===undefined)d.reservaPct=5;d.ajustesIR=d.ajustesIR||[];
  // Limpieza y garantía dejan de ofrecerse como ingreso principal si nadie las usa
  if(!d.cargos&&d.conceptos)d.conceptos.ingreso=d.conceptos.ingreso.filter(c=>!['Limpieza cobrada al huésped','Garantía retenida'].includes(c)||d.ing.some(x=>x.concepto===c));
  d.cargos=(d.cargos||[]).filter(c=>d.ing.some(i=>i.id===c.ingreso_id));d.marcas=d.marcas||semilla();d.fichas=d.fichas||[];d.inventario=d.inventario||[];d.conceptos=d.conceptos||copyBase();
@@ -282,8 +281,7 @@ function render(){filters();const{g,base,extra,excl,res,ing,egr}=data(),t=totals
  for(const k of Object.keys(BASE))$('c-'+k).innerHTML=db.conceptos[k].map((c,i)=>`<button type="button" data-co="${k}:${i}" aria-label="Editar concepto ${esc(c)}">${esc(c)} ✎</button>`).join('');
  $('ci').innerHTML=table(['Concepto','Airbnb','Fuera','Total'],[...new Set(ing.map(x=>x.concepto))].sort().map(c=>[c,ing.filter(x=>x.concepto===c)]).filter(r=>r[1].length).map(([c,l])=>{const t=totals(l,[]);return[esc(c),S(t.a),S(t.d),S(t.i)]}));
  $('ir').innerHTML=irPeriodo(ing).map(r=>{const aj=!g&&ajuste(r.prop,r.per);return`<div class="row"><div><b>IR ${per(r.per)}</b><small>${esc(pname(r.prop))} · base ${S(r.base)}${aj?` · Ajustado a mano (sistema: ${S(irSistema(r.prop,r.per))})`:''}</small></div><div><div class="amt">${S(r.monto)}</div>${!g&&db.baseIR==='total'?`<div class="acts"><button data-aj="${r.prop}:${r.per}">Ajustar IR</button></div>`:''}</div></div>`}).join('')||'<p class="note">Sin base imponible en este filtro.</p>';
- document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===db.baseIR));
- $('irw').textContent=db.baseIR==='total'?'Suma del IR de cada reserva cobrada desde 2026, redondeado a soles enteros. Los periodos anteriores no se estiman aquí. Verifica el importe en tu declaración.':'Solo simulación: los alquileres cobrados fuera de Airbnb también están gravados.';
+  $('irw').textContent='El IR (5%) incluye lo cobrado por Airbnb y fuera de la plataforma. Se calcula por reserva cobrada desde 2026, redondeado a soles enteros. Los periodos anteriores no se estiman aquí. Verifica el importe en tu declaración.';
  modulos();if(tab==='rep')pintaReportes();
  for(const i of['fy','fm','fg'])$(i).closest('label').hidden=tab==='fic'||tab==='inv'||tab==='rep';
  $('last').textContent=db.respaldo?'Último respaldo exportado: '+fd(db.respaldo):'Aún no has exportado un respaldo.';
@@ -592,7 +590,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.dataset.co){const[k,i]=b.dataset.co.split(':');editC(k,+i)}
  if(b.dataset.reg)formE(null,b.dataset.reg);
  if(b.dataset.t){tab=b.dataset.t;render()}
- if(b.dataset.b){db.baseIR=b.dataset.b;save();render()}
+ 
  const ref=b.dataset.ed||b.dataset.rm;if(!ref)return;const[ty,id]=ref.split(':'),arr=ty==='i'?'ing':'egr',x=db[arr].find(v=>v.id===id);
  if(b.dataset.ed)(ty==='i'?formI:formE)(x);else open_('¿Borrar registro de '+S(x.monto)+(ty==='i'&&db.cargos.some(c=>c.ingreso_id===x.id)?' y sus cobros adicionales':'')+'?',[],()=>{db[arr]=db[arr].filter(v=>v!==x);if(ty==='i')db.cargos=db.cargos.filter(c=>c.ingreso_id!==x.id)},'Borrar')});
 ['fp','fy','fm'].forEach(i=>$(i).onchange=render);$('fg').oninput=render;
