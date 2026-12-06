@@ -37,7 +37,7 @@ dialog{border:1px solid var(--green);border-radius:14px;background:var(--card);c
 #msg{position:fixed;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;background:var(--green);color:#142d4c;padding:12px;border-radius:10px;font-weight:600;z-index:5}[hidden]{display:none!important}
 h3{font-size:15px;margin:14px 0 8px}summary{cursor:pointer;padding:12px 0;color:var(--mut)}.chips{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}.chips button{border-color:var(--green);border-radius:99px;min-height:44px;font-size:13px;font-weight:400;overflow-wrap:anywhere}
 .brand img{display:block;height:auto}.brand .nombre{height:48px;width:auto;max-width:calc(100% - 70px);object-fit:contain}#kpis .k:nth-child(3),#kpis .k:nth-child(4),#kpis .k:nth-child(2){border-top-color:var(--teal)}#kpis .k:nth-child(n+5){border-top-color:var(--coral)}footer{text-align:center;color:var(--mut);font-size:13px;padding:8px 14px 24px}
-nav{grid-template-columns:repeat(3,1fr)}@media(min-width:760px){nav{grid-template-columns:repeat(6,1fr)}}
+nav{grid-template-columns:repeat(4,1fr)}@media(min-width:760px){nav{grid-template-columns:repeat(7,1fr)}}
 textarea{font:inherit;font-size:16px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;resize:vertical}.full{grid-column:1/-1;min-width:0}
 dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .items{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-top:12px}.item{display:flex;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}.info{flex:1;min-width:0;overflow-wrap:anywhere}.info small{display:block;color:var(--mut)}.info .amt{text-align:left}.info .acts{justify-content:flex-start}
@@ -48,6 +48,7 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
 .mrow{display:flex;gap:8px;margin-bottom:8px}.mrow input{flex:1;min-width:0;font-size:16px}#mlist{max-height:46vh;overflow:auto;margin-top:8px}
 .bloque{font-size:17px;border-left:5px solid var(--green);padding-left:8px;margin:14px 0 4px}.bloque.trib{border-color:var(--coral);margin-top:26px}.dev{display:block;color:var(--mut);margin:4px 0}
 .mover{background:rgba(44,127,133,.08);border-radius:8px;padding:6px 8px;margin:4px 0}.mover .acts{justify-content:flex-start;flex-wrap:wrap}#dlg{max-height:90vh;overflow:auto}
+.rsub{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.rsub button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--green)}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}#rep .row.total{border-top:2px solid var(--green)}#rep label select,#rep label input{width:100%}
 </style>
 </head>
 <body>
@@ -63,7 +64,7 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
   <label>Huésped<input id="fg" list="guests" placeholder="Todos"><datalist id="guests"></datalist></label>
  </div>
  <div class="actions" id="barra"><button id="addP">+ Alojamiento</button><button id="editP">Renombrar</button><button class="pri" id="addI">+ Ingreso</button><button class="pri" id="addE">+ Egreso</button></div>
- <nav role="tablist"><button data-t="res">Resumen</button><button data-t="ing">Ingresos</button><button data-t="egr">Egresos</button><button data-t="fic">Ficha</button><button data-t="inv">Inventario</button><button data-t="bak">Respaldo</button></nav>
+ <nav role="tablist"><button data-t="res">Resumen</button><button data-t="ing">Ingresos</button><button data-t="egr">Egresos</button><button data-t="rep">Reportes</button><button data-t="fic">Ficha</button><button data-t="inv">Inventario</button><button data-t="bak">Respaldo</button></nav>
 
  <section id="res">
   <h2 class="bloque">Rentabilidad real · devengado por noches</h2>
@@ -107,6 +108,7 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
    <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-tributo"></div></details>
    <div id="lt"></div></div>
  </section>
+ <section id="rep"></section>
  <section id="fic"><div id="fichas"></div></section>
  <section id="inv">
   <div class="kpis" id="invk"></div>
@@ -145,7 +147,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const S=n=>(n<0?'-':'')+'S/ '+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2=n=>Math.round((n+Number.EPSILON)*100)/100,sum=a=>r2(a.reduce((t,x)=>t+x.monto,0));
 const copyBase=()=>JSON.parse(JSON.stringify(BASE));
-const fresh=()=>({version:1,baseIR:'total',props:[],cargos:[],ajustesIR:[],marcas:semilla(),fichas:[],inventario:[],ing:[],egr:[],conceptos:copyBase(),respaldo:null});
+const fresh=()=>({version:1,baseIR:'total',props:[],cargos:[],ajustesIR:[],reservaPct:5,marcas:semilla(),fichas:[],inventario:[],ing:[],egr:[],conceptos:copyBase(),respaldo:null});
 const isDate=s=>/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s),isId=s=>/^[\w-]{1,60}$/.test(s);
 function valid(d){return d&&validCob(d)&&validExtra(d)&&d.version===1&&['total','airbnb'].includes(d.baseIR)&&Array.isArray(d.props)&&Array.isArray(d.ing)&&Array.isArray(d.egr)
  &&d.props.every(p=>isId(p.id)&&typeof p.nombre==='string')
@@ -161,14 +163,14 @@ const MARCAS=['Samsung','LG','Sony','Panasonic','Philips','TCL','Hisense','Xiaom
 const semilla=()=>MARCAS.map(n=>({id:'m-'+n.toLowerCase().replace(/[^a-z0-9]+/g,'-'),nombre:n}));
 // Cobros adicionales de una reserva y si suman a los ingresos
 const TIPOS={'Entrada temprana (early check-in)':'si','Salida tardía (late check-out)':'si','Huésped adicional':'si','Noche adicional':'si','Garantía retenida':'no','Tarifa de limpieza':'no','Cobro por cuenta de terceros':'no'};
-const validCob=d=>(d.ajustesIR===undefined||(Array.isArray(d.ajustesIR)&&d.ajustesIR.every(a=>isId(a.prop)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(a.per)&&Number.isFinite(a.monto)&&a.monto>=0)))&&[...(Array.isArray(d.ing)?d.ing:[]),...(Array.isArray(d.cargos)?d.cargos:[])].every(x=>x&&(x.fecha_orig===undefined||isDate(x.fecha_orig)))&&(d.marcas===undefined||(Array.isArray(d.marcas)&&d.marcas.every(x=>isId(x.id)&&typeof x.nombre==='string')))
+const validCob=d=>(d.reservaPct===undefined||(Number.isFinite(d.reservaPct)&&d.reservaPct>=0&&d.reservaPct<=100))&&(d.ajustesIR===undefined||(Array.isArray(d.ajustesIR)&&d.ajustesIR.every(a=>isId(a.prop)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(a.per)&&Number.isFinite(a.monto)&&a.monto>=0)))&&[...(Array.isArray(d.ing)?d.ing:[]),...(Array.isArray(d.cargos)?d.cargos:[])].every(x=>x&&(x.fecha_orig===undefined||isDate(x.fecha_orig)))&&(d.marcas===undefined||(Array.isArray(d.marcas)&&d.marcas.every(x=>isId(x.id)&&typeof x.nombre==='string')))
  &&(d.cargos===undefined||(Array.isArray(d.cargos)&&d.cargos.every(x=>isId(x.id)&&isId(x.ingreso_id)&&typeof x.concepto==='string'&&typeof x.medio==='string'&&['airbnb','directo'].includes(x.canal)&&typeof x.computa==='boolean'&&isDate(x.fecha)&&Number.isFinite(x.monto)&&x.monto>=0)))
  &&(d.inventario===undefined||(Array.isArray(d.inventario)&&d.inventario.every(x=>x&&(!x.marca_id||isId(x.marca_id)))));
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 // Devuelve el nombre ya existente o agrega el nuevo
 function addC(d,k,n){n=String(n).trim();if(!n)return'';const f=d.conceptos[k].find(c=>norm(c)===norm(n));if(f)return f;d.conceptos[k].push(n);return n}
 // Adapta registros anteriores sin eliminar ninguno
-function migrate(d){const v1=!d.conceptos;d.ajustesIR=d.ajustesIR||[];
+function migrate(d){const v1=!d.conceptos;if(d.reservaPct===undefined)d.reservaPct=5;d.ajustesIR=d.ajustesIR||[];
  // Limpieza y garantía dejan de ofrecerse como ingreso principal si nadie las usa
  if(!d.cargos&&d.conceptos)d.conceptos.ingreso=d.conceptos.ingreso.filter(c=>!['Limpieza cobrada al huésped','Garantía retenida'].includes(c)||d.ing.some(x=>x.concepto===c));
  d.cargos=(d.cargos||[]).filter(c=>d.ing.some(i=>i.id===c.ingreso_id));d.marcas=d.marcas||semilla();d.fichas=d.fichas||[];d.inventario=d.inventario||[];d.conceptos=d.conceptos||copyBase();
@@ -280,8 +282,8 @@ function render(){filters();const{g,base,extra,excl,res,ing,egr}=data(),t=totals
  $('ir').innerHTML=irPeriodo(ing).map(r=>{const aj=!g&&ajuste(r.prop,r.per);return`<div class="row"><div><b>IR ${per(r.per)}</b><small>${esc(pname(r.prop))} · base ${S(r.base)}${aj?` · Ajustado a mano (sistema: ${S(irSistema(r.prop,r.per))})`:''}</small></div><div><div class="amt">${S(r.monto)}</div>${!g&&db.baseIR==='total'?`<div class="acts"><button data-aj="${r.prop}:${r.per}">Ajustar IR</button></div>`:''}</div></div>`}).join('')||'<p class="note">Sin base imponible en este filtro.</p>';
  document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===db.baseIR));
  $('irw').textContent=db.baseIR==='total'?'Suma del IR de cada reserva cobrada desde 2026, redondeado a soles enteros. Los periodos anteriores no se estiman aquí. Verifica el importe en tu declaración.':'Solo simulación: los alquileres cobrados fuera de Airbnb también están gravados.';
- modulos();
- for(const i of['fy','fm','fg'])$(i).closest('label').hidden=tab==='fic'||tab==='inv';
+ modulos();if(tab==='rep')pintaReportes();
+ for(const i of['fy','fm','fg'])$(i).closest('label').hidden=tab==='fic'||tab==='inv'||tab==='rep';
  $('last').textContent=db.respaldo?'Último respaldo exportado: '+fd(db.respaldo):'Aún no has exportado un respaldo.';
  const vacio=!db.props.length;$('empty').hidden=!vacio;$('filtros').hidden=$('barra').hidden=document.querySelector('nav').hidden=vacio;
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==(vacio&&tab!=='bak'?'':tab));document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
@@ -492,6 +494,78 @@ function formTXT(d){const conceptos=[...new Set(d.celdas.map(c=>c.concepto).filt
 $('txbtn').onclick=()=>$('txfile').click();
 $('txfile').onchange=async()=>{const f=$('txfile').files[0];if(!f)return;try{const b=await f.arrayBuffer();let t=new TextDecoder().decode(b);if(t.includes('�'))t=new TextDecoder('windows-1252').decode(b);if(/^��|\0/.test(t))t=new TextDecoder('utf-16le').decode(b);
  const d=leeTXT(t);if(!d.celdas.length)throw'No encontré montos negativos para importar';formTXT(d)}catch(e){say(typeof e==='string'?e:'No se pudo leer el archivo')}$('txfile').value=''};
+// ---------- Reportes: estado de resultados, anual, comparativo, dashboard e indicadores (financiero = devengado por noches)
+let rs={sub:'mensual',y:'all',m:'',a:'',b:'',cm:'all'};
+const BK=['a','d','noches','res','fi','va','ir','arb','pre','otr','cob','cobIR','exc','disp'];
+const num=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),pc=n=>(n*100).toFixed(1)+'%',corto=n=>Math.abs(n)>=1000?(n/1000).toFixed(1)+'k':String(Math.round(n));
+const mcorto=p=>MES[+p.slice(5,7)-1].slice(0,3)+' '+p.slice(2,4);
+function derive(o){o.ing=r2(o.a+o.d);o.gas=r2(o.fi+o.va);o.trib=r2(o.ir+o.arb+o.pre+o.otr);o.ut=r2(o.ing-o.gas-o.trib);o.ocup=o.disp?o.noches/o.disp:0;o.adr=o.noches?o.ing/o.noches:0;o.revpar=o.disp?o.ing/o.disp:0;
+ o.estancia=o.res?o.noches/o.res:0;o.utNoche=o.noches?o.ut/o.noches:0;o.margen=o.ing?o.ut/o.ing:0;o.difCaja=r2(o.cob-o.ing);return o}
+const tot=l=>{const o={per:''};BK.forEach(k=>o[k]=r2(l.reduce((t,x)=>t+(x[k]||0),0)));return derive(o)};
+function repFilas(){const p=$('fp').value,props=db.props.filter(x=>p==='all'||x.id===p),ids=new Set(props.map(x=>x.id)),M=new Map();
+ const g=k=>{if(!M.has(k)){const o={per:k};BK.forEach(b=>o[b]=0);M.set(k,o)}return M.get(k)},add=(o,k,v)=>{o[k]=r2(o[k]+v)};
+ const mias=db.ing.filter(r=>ids.has(r.prop));
+ mias.forEach(r=>{devengoReserva(r).forEach(x=>{const m=g(x.per);add(m,'a',x.a);add(m,'d',x.d);m.noches+=x.noches;add(m,'ir',x.ir)});g((isDate(r.desde||'')?r.desde:r.fecha).slice(0,7)).res++});
+ const todos=todosIngresos().filter(x=>ids.has(x.prop));todos.forEach(x=>add(g(x.fecha.slice(0,7)),'cob',x.monto));
+ irRows(todos).forEach(x=>add(g(x.per),'cobIR',x.monto));
+ if(db.baseIR==='total'){const con=new Set(irCalc(todosIngresos()).map(x=>x.per+'|'+x.prop));db.ajustesIR.filter(a=>ids.has(a.prop)&&!con.has(a.per+'|'+a.prop)).forEach(a=>{const m=g(a.per);add(m,'ir',a.monto);add(m,'cobIR',a.monto)})}
+ const mp=new Map(db.ing.map(r=>[r.id,r]));db.cargos.filter(c=>!c.computa&&mp.has(c.ingreso_id)&&ids.has(mp.get(c.ingreso_id).prop)).forEach(c=>add(g(c.fecha.slice(0,7)),'exc',c.monto));
+ db.egr.filter(e=>ids.has(e.prop)).forEach(e=>{const m=g(e.periodo),n=norm(e.concepto);if(e.cat==='tributo')add(m,/arbitrio/.test(n)?'arb':/predial/.test(n)?'pre':'otr',e.monto);else add(m,e.cat==='variable'?'va':'fi',e.monto)});
+ const ks=[...M.keys()].sort();if(!ks.length)return[];const out=[],hoy=today(),cur=hoy.slice(0,7);
+ for(let[y,m]=ks[0].split('-').map(Number);;){const k=`${y}-${String(m).padStart(2,'0')}`;if(k>ks.at(-1))break;const o=M.get(k)||g(k);
+  o.disp=k<cur?dMes(k)*props.length:k===cur?+hoy.slice(8)*props.length:0;out.push(derive(o));if(++m>12){m=1;y++}}
+ return out}
+const dMes=k=>new Date(+k.slice(0,4),+k.slice(5,7),0).getDate();
+const CONC=[['Noches vendidas','noches','n'],['Ingresos Airbnb','a'],['Ingresos por fuera (directos)','d'],['Total ingresos','ing','t'],['Gastos fijos','fi'],['Gastos variables','va'],['Total gastos','gas','t'],['SUNAT · IR 1.ª categoría','ir'],['Arbitrios municipales','arb'],['Impuesto predial','pre'],['Otros tributos','otr'],['Total impuestos y tributos','trib','t'],['Utilidad neta','ut','t']];
+const sel=(n,o,v)=>`<select data-rs="${n}">${o.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('')}</select>`;
+function chartFin(rows){const W=Math.max(340,rows.length*46+50),H=230,L=42,B=26,T=10,iw=W-L-6,ih=H-B-T,mx=Math.max(1,...rows.flatMap(r=>[r.ing,r.gas+r.trib,r.ut])),mn=Math.min(0,...rows.map(r=>r.ut));
+ const Y=v=>T+ih*(1-(v-mn)/(mx-mn)),sw=iw/rows.length;let g='';
+ for(let i=0;i<=4;i++){const v=mn+(mx-mn)*i/4,y=Y(v);g+=`<line x1="${L}" x2="${W-6}" y1="${y}" y2="${y}" stroke="#d9e3e6"/><text x="${L-4}" y="${y+4}" text-anchor="end" font-size="10" fill="#5b6b78">${corto(v)}</text>`}
+ const bar=(x,w,v,c,t)=>`<rect x="${x}" y="${Y(Math.max(v,0))}" width="${w}" height="${Math.max(0,Math.abs(Y(0)-Y(v)))}" fill="${c}"><title>${t}</title></rect>`;
+ rows.forEach((r,i)=>{const x=L+sw*i,bw=Math.min(14,sw/2-2);g+=bar(x+sw/2-bw-1,bw,r.ing,'#2c7f85',`${mcorto(r.per)} ingresos ${S(r.ing)}`)+bar(x+sw/2+1,bw,r.gas+r.trib,'#fc826a',`${mcorto(r.per)} gastos e impuestos ${S(r.gas+r.trib)}`);
+  if(rows.length<=18||i%2===0)g+=`<text x="${x+sw/2}" y="${H-8}" text-anchor="middle" font-size="10" fill="#5b6b78">${mcorto(r.per)}</text>`});
+ g+=`<polyline fill="none" stroke="#142d4c" stroke-width="2" points="${rows.map((r,i)=>`${L+sw*i+sw/2},${Y(r.ut)}`).join(' ')}"/>`+rows.map((r,i)=>`<circle cx="${L+sw*i+sw/2}" cy="${Y(r.ut)}" r="3" fill="#142d4c"><title>${mcorto(r.per)} utilidad ${S(r.ut)}</title></circle>`).join('');
+ return`<div class="scroll"><svg role="img" aria-label="Ingresos, gastos e impuestos y utilidad neta por mes" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg></div><p class="legend"><span><i style="background:#2c7f85"></i>Ingresos</span><span><i style="background:#fc826a"></i>Gastos e impuestos</span><span><i style="background:#142d4c"></i>Utilidad neta (línea)</span></p>`}
+function chartOcup(rows){const W=Math.max(340,rows.length*46+50),H=170,L=42,B=26,T=10,iw=W-L-6,ih=H-B-T,mx=Math.max(1,...rows.map(r=>r.ocup)),Y=v=>T+ih*(1-v/mx),sw=iw/rows.length;let g='';
+ for(let i=0;i<=2;i++){const v=mx*i/2,y=Y(v);g+=`<line x1="${L}" x2="${W-6}" y1="${y}" y2="${y}" stroke="#d9e3e6"/><text x="${L-4}" y="${y+4}" text-anchor="end" font-size="10" fill="#5b6b78">${Math.round(v*100)}%</text>`}
+ rows.forEach((r,i)=>{const x=L+sw*i,bw=Math.min(22,sw-8);g+=`<rect x="${x+(sw-bw)/2}" y="${Y(r.ocup)}" width="${bw}" height="${Math.max(0,Y(0)-Y(r.ocup))}" fill="#39cb8c"><title>${mcorto(r.per)} ocupación ${pc(r.ocup)}</title></rect>`+(rows.length<=18||i%2===0?`<text x="${x+sw/2}" y="${H-8}" text-anchor="middle" font-size="10" fill="#5b6b78">${mcorto(r.per)}</text>`:'')});
+ return`<div class="scroll"><svg role="img" aria-label="Tasa de ocupación por mes" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg></div>`}
+function pintaReportes(){const el=$('rep'),filas=repFilas();
+ if(!filas.length){el.innerHTML='<div class="card"><p class="note">Registra ingresos o gastos para ver los reportes.</p></div>';return}
+ const años=[...new Set(filas.map(f=>f.per.slice(0,4)))].sort().reverse();if(rs.y!=='all'&&!años.includes(rs.y))rs.y='all';const ya=rs.y==='all'?años[0]:rs.y;
+ if(!años.includes(rs.a))rs.a=años[0];if(!años.includes(rs.b))rs.b=años[1]||años[0];
+ const per=rs.y==='all'?filas:filas.filter(f=>f.per.startsWith(rs.y)),T=tot(per),yopt=[['all','Todos los años'],...años.map(y=>[y,y])],aopt=años.map(y=>[y,y]);
+ const mostrarOtr=filas.some(f=>f.otr),conc=CONC.filter(c=>c[1]!=='otr'||mostrarOtr);
+ const v=(r,c)=>c[2]==='n'?String(r[c[1]]):num(r[c[1]]),th=(c,x)=>c[2]==='t'?`<b>${x}</b>`:x;
+ const subs=[['mensual','Mensual'],['anual','Anual'],['comparar','Comparar años'],['dash','Dashboard'],['ind','Indicadores']];
+ let h=`<div class="rsub">${subs.map(([k,t])=>`<button data-rt="${k}" aria-pressed="${rs.sub===k}">${t}</button>`).join('')}</div>`;
+ if(rs.sub==='mensual'){const ms=[...filas].reverse();if(!ms.some(f=>f.per===rs.m))rs.m=(ms.find(f=>f.ing>0)||ms[0]).per;const r=filas.find(f=>f.per===rs.m);
+  h+=`<div class="card"><h2>Estado de resultados</h2><label>Mes${sel('m',ms.map(f=>[f.per,per_(f.per)]),rs.m)}</label>
+  ${conc.map(c=>`<div class="row${c[2]==='t'?' total':''}"><div>${th(c,c[0])}</div><div class="amt">${c[2]==='n'?r.noches:S(r[c[1]])}</div></div>`).join('')}
+  <div class="row"><div>Margen neto</div><div class="amt">${pc(r.margen)}</div></div>
+  <p class="note">Ingresos devengados por noches de estadía. El IR de 5% es el de las reservas de esas noches (se paga según la fecha de cobro).</p></div>`}
+ if(rs.sub==='anual'){const rows=[...Array(12)].map((_,i)=>filas.find(f=>f.per===`${ya}-${String(i+1).padStart(2,'0')}`)||derive({per:'',...Object.fromEntries(BK.map(k=>[k,0]))})),Y=tot(rows);
+  h+=`<div class="card"><h2>Resumen anual ${ya}</h2><label>Año${sel('y',aopt,ya)}</label><div class="scroll">${table(['Concepto',...MES.map(m=>m.slice(0,3)),'Total'],[...conc.map(c=>[th(c,c[0]),...rows.map(r=>v(r,c)),th(c,v(Y,c))]),['Margen neto',...rows.map(r=>r.ing?pc(r.margen):'—'),pc(Y.margen)]])}</div></div>`}
+ if(rs.sub==='comparar'){const q=y=>rs.cm==='all'?tot(filas.filter(f=>f.per.startsWith(y))):filas.find(f=>f.per===`${y}-${rs.cm}`)||derive({per:'',...Object.fromEntries(BK.map(k=>[k,0]))}),A=q(rs.a),B=q(rs.b);
+  h+=`<div class="card"><h2>Comparativo entre años</h2><div class="grid"><label>Mes${sel('cm',[['all','Año completo'],...MES.map((m,i)=>[String(i+1).padStart(2,'0'),m])],rs.cm)}</label><label>Año A${sel('a',aopt,rs.a)}</label><label>Año B${sel('b',aopt,rs.b)}</label></div>
+  <div class="scroll">${table(['Concepto',rs.a,rs.b,'Variación','%'],conc.map(c=>{const a=A[c[1]],b=B[c[1]],d=r2(a-b);return[th(c,c[0]),v(A,c),v(B,c),(d>0?'+':'')+(c[2]==='n'?d:num(d)),b?((d>0?'+':'')+(d/Math.abs(b)*100).toFixed(1)+'%'):'n/d']}))}</div>
+  <p class="note">Variación = A menos B. Para gastos e impuestos, un aumento es desfavorable. Si el mes no existe en un año, se compara contra cero.</p></div>`}
+ if(rs.sub==='dash'){h+=`<div class="card"><h2>Dashboard</h2><label>Periodo${sel('y',yopt,rs.y)}</label><p class="note">Alojamiento: el filtro de arriba (${$('fp').value==='all'?'consolidado':esc(pname($('fp').value))}).</p></div>
+  <div class="kpis">${kpi('Ingresos',T.ing,`${T.noches} noches`)}${kpi('Gastos e impuestos',r2(T.gas+T.trib),'Fijos, variables, IR y tributos')}${kpi('Utilidad neta',T.ut,`Margen ${pc(T.margen)}`,'net')}${kpi('Ocupación',0,'').replace(/<strong>.*?<\/strong>/,`<strong>${pc(T.ocup)}</strong>`)}${kpi('ADR',T.adr,'Ingreso por noche vendida')}${kpi('RevPAR',T.revpar,'Ingreso por noche disponible')}</div>
+  <div class="card"><h2>Ingresos, gastos y utilidad neta</h2>${chartFin(per)}</div><div class="card"><h2>Ocupación</h2>${chartOcup(per)}<p class="note">Noches vendidas sobre noches del mes (el mes en curso, hasta hoy).</p></div>`}
+ if(rs.sub==='ind'){const mes=per.filter(f=>f.disp>0),pm=mes.length||1,acum=(()=>{let a=0;return per.map(f=>a=r2(a+f.ing*db.reservaPct/100))})();
+  h+=`<div class="card"><h2>Indicadores de gestión</h2><label>Periodo${sel('y',yopt,rs.y)}</label>
+  ${[['Ocupación',pc(T.ocup)],['ADR · tarifa promedio por noche vendida',S(T.adr)],['RevPAR · ingreso por noche disponible',S(T.revpar)],['Estancia promedio',T.estancia.toFixed(1)+' noches'],['Utilidad neta por noche vendida',S(T.utNoche)],
+  ['Noches al mes para cubrir gastos e impuestos',T.adr?(r2(T.gas+T.trib)/pm/T.adr).toFixed(1)+` (vendes ${(T.noches/pm).toFixed(1)})`:'n/d'],['Peso de gastos sobre ingresos',T.ing?pc(T.gas/T.ing):'n/d'],['Peso de impuestos sobre ingresos',T.ing?pc(T.trib/T.ing):'n/d'],
+  ['Mezcla de canales',T.ing?`Airbnb ${pc(T.a/T.ing)} · fuera ${pc(T.d/T.ing)}`:'n/d'],['Cobrado (percibido)',S(T.cob)],['Devengado (por noches)',S(T.ing)],['Cobrado menos devengado',S(T.difCaja)],['Cobros excluidos (garantías, limpieza)',S(T.exc)]].map(([n,x])=>`<div class="row"><div>${n}</div><div class="amt">${x}</div></div>`).join('')}</div>
+  <div class="card"><h2>Fondo de reserva para mantenimiento</h2><label>% de los ingresos a reservar<input data-rpct inputmode="decimal" value="${db.reservaPct}"></label><div class="row"><div>Fondo sugerido en el periodo</div><div class="amt">${S(acum.at(-1)||0)}</div></div></div>
+  <div class="card"><h2>Detalle mensual</h2><div class="scroll">${table(['Mes','Noches','Ocup.','ADR','RevPAR','Utilid./noche','Cobrado','Devengado','Dif.','Reserva'],[...per].reverse().map((f,i,a)=>[per_(f.per),f.noches,pc(f.ocup),num(f.adr),num(f.revpar),num(f.utNoche),num(f.cob),num(f.ing),num(f.difCaja),num(r2(f.ing*db.reservaPct/100))]))}</div>
+  <p class="note">Si hay noches repetidas por cancelaciones o cambios, la ocupación puede superar 100%. Las noches disponibles se cuentan desde el primer mes con datos.</p></div>`}
+ el.innerHTML=h}
+const per_=p=>MES[+p.slice(5,7)-1]+' '+p.slice(0,4);
+$('rep').addEventListener('click',e=>{const b=e.target.closest('[data-rt]');if(b){rs.sub=b.dataset.rt;render()}});
+$('rep').addEventListener('change',e=>{const t=e.target;if(t.dataset.rs){rs[t.dataset.rs]=t.value;render()}
+ else if('rpct' in t.dataset){const n=Number(String(t.value).replace(',','.'));if(Number.isFinite(n)&&n>=0&&n<=100){db.reservaPct=n;save();say('Guardado')}render()}});
 // Muestra lo recién guardado aunque el filtro activo lo ocultara
 function showPeriod(d,prop,keep){if(keep){say('Guardado');return}filters();if($('fp').value!=='all')$('fp').value=prop;if(!inPeriod(d)){$('fy').value='all';$('fm').value='all'}$('fg').value='';say('Guardado')}
 $('addI').onclick=()=>formI();$('addE').onclick=()=>formE();
