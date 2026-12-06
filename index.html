@@ -189,18 +189,20 @@ function reservas(list){if(!list.length)return'<p class="note">Sin registros en 
  return list.map(r=>{const cs=db.cargos.filter(c=>c.ingreso_id===r.id).sort((a,b)=>a.fecha.localeCompare(b.fecha)),si=cs.filter(c=>c.computa),no=cs.filter(c=>!c.computa);
  const linea=c=>`<div class="row"><div>${esc(c.concepto)}<small>${can(c.canal)}${c.medio?' · '+esc(c.medio):''} · ${fd(c.fecha)}${inPeriod(c.fecha)?'':' · fuera del periodo filtrado'}${c.nota?' · '+esc(c.nota):''}</small></div><div><div class="amt${c.computa?'':' fuera'}">${S(c.monto)}</div><div class="acts"><button data-ce="${c.id}">Editar</button><button class="del" data-cd="${c.id}">Borrar</button></div></div></div>`;
  const tot=r2(r.monto+sum(si)),ir=sum(irReservas([r,...si.map(c=>({...c,prop:r.prop}))]));
+ const afecta=[r,...si].some(c=>c.fecha.slice(0,7)>=IR_DESDE);
  return`<article class="res"><b>${esc(r.huesped)}</b><small>${esc(pname(r.prop))}${r.desde?` · Estadía ${fd(r.desde)}${r.hasta?' a '+fd(r.hasta):''}`:''}${r.nota?' · '+esc(r.nota):''}</small>
  <div class="row"><div>${esc(r.concepto)} <em>(base)</em><small>${can(r.canal)}${r.medio?' · '+esc(r.medio):''} · ${fd(r.fecha)}${inPeriod(r.fecha)?'':' · fuera del periodo filtrado'}</small></div><div class="amt">${S(r.monto)}</div></div>
  ${si.length?`<h4>Adicionales que suman</h4>${si.map(linea).join('')}`:''}
  <div class="row total"><b>Ingreso total de la reserva</b><div class="amt">${S(tot)}</div></div>
- <div class="row"><div>IR 5% (redondeado)${db.baseIR==='airbnb'?'<small>Simulación: solo Airbnb</small>':''}</div><div class="amt">− ${S(ir)}</div></div>
+ ${afecta?`<div class="row"><div>IR 5% (redondeado)<small>Renta de 1ra categoría (desde 2026)${db.baseIR==='airbnb'?' · simulación solo Airbnb':''}</small></div><div class="amt">− ${S(ir)}</div></div>`:'<div class="row"><div><small>Periodo anterior a 2026: sin IR en la app</small></div></div>'}
  <div class="row total"><b>Ingreso neto de la reserva</b><div class="amt">${S(r2(tot-ir))}</div></div>
  ${no.length?`<div class="excl"><h4>No son ingreso (no suman): ${S(sum(no))}</h4>${no.map(linea).join('')}</div>`:''}
  <div class="actions"><button class="pri" data-cn="${r.id}">+ Cobro adicional</button><button data-ed="i:${r.id}">Editar reserva</button><button class="del" data-rm="i:${r.id}">Borrar</button></div></article>`}).join('')}
 // IR: 5% sobre lo cobrado, calculado por inmueble y mes
 // IR 5%: se calcula por reserva (y mes de cobro) y se redondea a soles enteros: 0.50 sube, 0.49 baja
+const IR_DESDE='2026-01';// antes de 2026 la app no clasifica ni estima IR de 1ra categoría
 const irEntero=base=>Math.round(Math.round(base*100)*5/10000);
-function irReservas(ing){const m=new Map();ing.forEach(x=>{if(db.baseIR==='airbnb'&&x.canal!=='airbnb')return;const res=x.ingreso_id||x.id,per=x.fecha.slice(0,7),k=res+'|'+per,g=m.get(k)||{res,per,prop:x.prop,base:0};g.base=r2(g.base+x.monto);m.set(k,g)});
+function irReservas(ing){const m=new Map();ing.forEach(x=>{if(x.fecha.slice(0,7)<IR_DESDE||(db.baseIR==='airbnb'&&x.canal!=='airbnb'))return;const res=x.ingreso_id||x.id,per=x.fecha.slice(0,7),k=res+'|'+per,g=m.get(k)||{res,per,prop:x.prop,base:0};g.base=r2(g.base+x.monto);m.set(k,g)});
  return[...m.values()].map(g=>({...g,monto:irEntero(g.base)}))}
 function irRows(ing){const m=new Map();irReservas(ing).forEach(g=>{const k=g.per+'|'+g.prop,t=m.get(k)||{per:g.per,prop:g.prop,base:0,monto:0};t.base=r2(t.base+g.base);t.monto+=g.monto;m.set(k,t)});
  return[...m.values()].sort((a,b)=>b.per.localeCompare(a.per))}
@@ -233,7 +235,7 @@ function render(){filters();const{g,base,extra,excl,res,ing,egr}=data(),t=totals
  $('ci').innerHTML=table(['Concepto','Airbnb','Fuera','Total'],[...new Set(ing.map(x=>x.concepto))].sort().map(c=>[c,ing.filter(x=>x.concepto===c)]).filter(r=>r[1].length).map(([c,l])=>{const t=totals(l,[]);return[esc(c),S(t.a),S(t.d),S(t.i)]}));
  $('ir').innerHTML=irRows(ing).map(r=>`<div class="row"><div><b>IR ${per(r.per)}</b><small>${esc(pname(r.prop))} · base ${S(r.base)}</small></div><div class="amt">${S(r.monto)}</div></div>`).join('')||'<p class="note">Sin base imponible en este filtro.</p>';
  document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===db.baseIR));
- $('irw').textContent=db.baseIR==='total'?'Suma del IR de cada reserva, redondeado a soles enteros, según el mes de cobro. Verifica el importe en tu declaración.':'Solo simulación: los alquileres cobrados fuera de Airbnb también están gravados.';
+ $('irw').textContent=db.baseIR==='total'?'Suma del IR de cada reserva cobrada desde 2026, redondeado a soles enteros. Los periodos anteriores no se estiman aquí. Verifica el importe en tu declaración.':'Solo simulación: los alquileres cobrados fuera de Airbnb también están gravados.';
  modulos();
  for(const i of['fy','fm','fg'])$(i).closest('label').hidden=tab==='fic'||tab==='inv';
  $('last').textContent=db.respaldo?'Último respaldo exportado: '+fd(db.respaldo):'Aún no has exportado un respaldo.';
