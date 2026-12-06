@@ -69,6 +69,7 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
   <div class="card"><h2>Por alojamiento</h2><div class="scroll" id="props"></div></div>
  </section>
  <section id="ing">
+  <div class="card"><h2>Importar reservas de Airbnb</h2><p class="note">Sube el CSV de pagos exportado desde Airbnb: todo el historial o solo un mes. Los registros ya importados no se repiten y los manuales no se modifican.</p><input type="file" id="abfile" accept=".csv,text/csv" hidden><div class="actions"><button class="pri" id="abbtn">Importar CSV de Airbnb</button></div></div>
   <div class="card"><h2>Composición de ingresos</h2><div id="rsum"></div><p class="note warn">Los excluidos no suman en ingresos, utilidad ni IR estimado. Para SUNAT, los servicios que cobra el arrendador pueden formar parte de la renta: revisa la limpieza y las garantías retenidas.</p></div>
   <div class="card"><h2>Conceptos de ingreso</h2>
    <div class="actions"><button data-nc="ingreso">+ Agregar nuevo concepto de ingreso</button></div>
@@ -240,7 +241,7 @@ function render(){filters();const{g,base,extra,excl,res,ing,egr}=data(),t=totals
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==(vacio&&tab!=='bak'?'':tab));document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
 }
 let luego=null,onOk,tarea=0,foto='';
-function open_(title,fields,fn,okText='Guardar'){luego=null;tarea++;$('ok').disabled=false;$('dt').textContent=title;$('derr').textContent='';$('ok').textContent=okText;
+function open_(title,fields,fn,okText='Guardar'){luego=null;$('abprev')?.remove();tarea++;$('ok').disabled=false;$('dt').textContent=title;$('derr').textContent='';$('ok').textContent=okText;
  $('df').innerHTML=fields.map(f=>f.ta?`<label class="full">${f.l}<textarea name="${f.n}" rows="3" placeholder="${esc(f.ph||'')}">${esc(f.v)}</textarea></label>`:f.o?`<label>${f.l}<select name="${f.n}">${f.o.map(([v,t])=>`<option value="${esc(v)}"${v===f.v?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<label>${f.l}<input name="${f.n}" type="${f.t||'text'}" value="${esc(f.v)}" ${f.x||''}></label>`).join('');
  onOk=fn;$('dlg').showModal()}
 $('frm').onsubmit=e=>{e.preventDefault();if($('ok').disabled)return;const antes=JSON.stringify(db),era=locked,err=onOk(Object.fromEntries(new FormData($('frm'))));if(err){$('derr').textContent=err;return}
@@ -330,6 +331,52 @@ $('msave').onclick=()=>{if(!agregaMarca())return;const l=borrador.map(m=>({id:m.
  if(af.length&&avisado!==clave){avisado=clave;$('merr').textContent=`Objetos que quedarán "Sin marca": ${af.length}. Toca Guardar otra vez para confirmar.`;return}
  const antes=JSON.stringify(db),era=locked;db.marcas=l;db.inventario.forEach(i=>{if(i.marca_id&&!ids.has(i.marca_id))i.marca_id=''});
  if(!save()&&!era){db=JSON.parse(antes);$('merr').textContent='No se pudo guardar';return}$('mdlg').close();render();say('Marcas guardadas')};
+// ---------- Importación CSV de Airbnb (usa solo los campos que ya existen)
+function leeCSV(t){const filas=[];let f=[],c='',q=false;t=t.replace(/^﻿/,'');
+ for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=h}else if(h==='"')q=true;else if(h===','){f.push(c);c=''}else if(h==='\n'){f.push(c);filas.push(f);f=[];c=''}else if(h!=='\r')c+=h}
+ if(c||f.length){f.push(c);filas.push(f)}return filas.filter(x=>x.some(v=>v.trim()))}
+const fechaUS=v=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||'').trim()),d=m?`${m[3]}-${m[1]}-${m[2]}`:'';return isDate(d)?d:''};
+function leeAirbnb(texto){const[cab,...filas]=leeCSV(texto);if(!cab)throw'El archivo está vacío';
+ const falta=['Fecha','Llega en esta fecha','Tipo','Código de confirmación','Fecha de inicio','Fecha de finalización','Huésped','Moneda','Monto','Total pagado'].filter(n=>!cab.includes(n));
+ if(falta.length)throw'No parece el CSV de Airbnb en español. Faltan columnas: '+falta.join(', ');
+ const pagos=[],veces={};let omitidas=0,limpieza=0,abono=null,grupo=[];
+ const cierra=()=>{if(abono&&Math.abs(sum(grupo)-abono.total)<.01)grupo.forEach(p=>p.llega=abono.llega);grupo=[]};
+ for(const f of filas){const r=Object.fromEntries(cab.map((n,i)=>[n,(f[i]||'').trim()]));
+  if(r.Tipo==='Payout'){cierra();abono={llega:fechaUS(r['Llega en esta fecha']),total:+r['Total pagado']};continue}
+  const code=r['Código de confirmación'],monto=+r.Monto,emi=fechaUS(r.Fecha);
+  if(!['Cobro como coanfitrión','Reserva'].includes(r.Tipo)||!/^[A-Za-z0-9]{4,20}$/.test(code)||!emi||!r.Monto||!(monto>0)||r.Moneda!=='PEN'){omitidas++;continue}
+  if(+r['Tarifa de limpieza']>0)limpieza++;
+  let id=`ab-${code}-${emi.replace(/-/g,'')}-${Math.round(monto*100)}`;veces[id]=(veces[id]||0)+1;if(veces[id]>1)id+='-'+veces[id];
+  const p={id,code,monto:r2(monto),emi,llega:'',huesped:r['Huésped']||'Sin nombre',desde:fechaUS(r['Fecha de inicio']),hasta:fechaUS(r['Fecha de finalización'])};pagos.push(p);grupo.push(p)}
+ cierra();return{pagos,omitidas,limpieza}}
+// Códigos que parecen ya registrados a mano: mismo huésped y mismo inicio de estadía, o mismo importe en fechas cercanas
+function posiblesManuales(pagos){const por={},usados=new Set(),dup=new Set(),nom=v=>norm(v).trim().split(/\s+/)[0],dias=(a,b)=>a&&b?Math.abs(new Date(a)-new Date(b))/864e5:999;
+ pagos.forEach(p=>(por[p.code]=por[p.code]||[]).push(p));
+ for(const[code,l]of Object.entries(por)){if([...db.ing,...db.cargos].some(x=>x.id.startsWith('ab-'+code+'-')))continue;const total=sum(l),a=l[0];
+  const m=db.ing.find(x=>{if(x.id.startsWith('ab-')||x.canal!=='airbnb'||usados.has(x.id)||nom(x.huesped)!==nom(a.huesped))return false;if(x.desde&&x.desde===a.desde)return true;
+   const montos=[x.monto,r2(x.monto+sum(db.cargos.filter(c=>c.ingreso_id===x.id&&c.computa)))];
+   return montos.some(v=>[total,...l.map(p=>p.monto)].some(w=>Math.abs(v-w)<.5))&&(!x.desde||dias(x.desde,a.desde)<=2)&&l.some(p=>Math.min(dias(x.fecha,p.emi),dias(x.fecha,p.llega),dias(x.fecha,a.desde))<=7)});
+  if(m){usados.add(m.id);dup.add(code)}}
+ return dup}
+function planAirbnb(datos,o){const dup=posiblesManuales(datos.pagos),hay=new Set([...db.ing,...db.cargos].map(x=>x.id));
+ const sel=datos.pagos.map(p=>({...p,fecha:o.base==='emi'?p.emi:p.llega||p.emi})).filter(p=>o.alcance==='todo'||p.fecha.startsWith(o.alcance));
+ const ya=sel.filter(p=>hay.has(p.id)),man=sel.filter(p=>!hay.has(p.id)&&dup.has(p.code)),nuevos=sel.filter(p=>!hay.has(p.id)&&(o.dup==='importar'||!dup.has(p.code))).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+ return{ya,man,nuevos}}
+function aplicaAirbnb(nuevos,prop){const concepto=addC(db,'ingreso','Alquiler por estadía');
+ for(const p of nuevos){const r=db.ing.find(x=>x.id.startsWith('ab-'+p.code+'-')),nota='Airbnb '+p.code;
+  if(r)db.cargos.push({id:p.id,ingreso_id:r.id,concepto:'Pago adicional de la estadía',canal:'airbnb',medio:'',fecha:p.fecha,monto:p.monto,computa:true,nota});
+  else db.ing.push({id:p.id,prop,canal:'airbnb',concepto,fecha:p.fecha,monto:p.monto,huesped:p.huesped,desde:p.desde,hasta:p.hasta,medio:'',nota})}}
+function formAirbnb(datos){const meses=[...new Set(datos.pagos.flatMap(p=>[p.emi,p.llega]).filter(Boolean).map(d=>d.slice(0,7)))].sort().reverse();
+ open_('Importar CSV de Airbnb',[propF(curProp()),{n:'alcance',l:'Qué importar',o:[['todo','Todo (global)'],...meses.map(m=>[m,'Solo '+per(m)])]},
+  {n:'base',l:'Fecha de cobro',o:[['llega','Llegada al banco'],['emi','Emisión Airbnb']]},{n:'dup',l:'Si parece registrado a mano',o:[['omitir','Omitir'],['importar','Importar igual']]}],f=>{
+  const{nuevos}=planAirbnb(datos,f);if(!nuevos.length)return'No hay pagos nuevos para importar con estas opciones';aplicaAirbnb(nuevos,f.prop);
+  tab='ing';filters();$('fp').value=f.prop;$('fy').value=f.alcance==='todo'?'all':f.alcance.slice(0,4);$('fm').value=f.alcance==='todo'?'all':f.alcance.slice(5);$('fg').value='';say('Pagos importados: '+nuevos.length)},'Importar');
+ const el=document.createElement('div');el.id='abprev';el.className='note';$('derr').before(el);
+ const ver=()=>{const o=Object.fromEntries(new FormData($('frm'))),{ya,man,nuevos}=planAirbnb(datos,o);
+  el.innerHTML=`<p><b>Se importarán ${nuevos.length} pagos · ${S(sum(nuevos))}</b><br>Ya importados antes: ${ya.length}<br>Posibles duplicados manuales: ${man.length}${datos.omitidas?`<br>Filas no reconocidas (no se importan): ${datos.omitidas}`:''}${datos.limpieza?`<br>Atención: ${datos.limpieza} filas traen tarifa de limpieza; revisa su importe.`:''}</p>${man.length?`<details><summary>Ver posibles duplicados</summary>${man.map(p=>`<div>${esc(p.huesped)} · ${fd(p.fecha)} · ${S(p.monto)}</div>`).join('')}</details>`:''}`};
+ $('frm').onchange=ver;ver()}
+$('abbtn').onclick=()=>$('abfile').click();
+$('abfile').onchange=async()=>{const f=$('abfile').files[0];if(!f)return;try{const d=leeAirbnb(await f.text());if(!d.pagos.length)throw'El archivo no tiene pagos para importar';formAirbnb(d)}catch(e){say(typeof e==='string'?e:'No se pudo leer el archivo')}$('abfile').value=''};
 // Muestra lo recién guardado aunque el filtro activo lo ocultara
 function showPeriod(d,prop){filters();if($('fp').value!=='all')$('fp').value=prop;if(!inPeriod(d)){$('fy').value='all';$('fm').value='all'}$('fg').value='';say('Guardado')}
 $('addI').onclick=()=>formI();$('addE').onclick=()=>formE();
