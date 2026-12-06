@@ -46,6 +46,7 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
 #invc table{min-width:0}#invc td:first-child{white-space:normal}
 .res{border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;padding:10px;margin-top:10px;overflow-wrap:anywhere}.res>small{display:block;color:var(--mut)}h4{margin:10px 0 0;font-size:13px;color:var(--mut)}.total{border-top:2px solid var(--green)}.excl{border:1px dashed var(--coral);border-radius:10px;padding:0 10px 4px;margin-top:8px}.excl h4{color:var(--neg)}.amt.fuera{color:var(--mut);font-weight:400}
 .mrow{display:flex;gap:8px;margin-bottom:8px}.mrow input{flex:1;min-width:0;font-size:16px}#mlist{max-height:46vh;overflow:auto;margin-top:8px}
+.bloque{font-size:17px;border-left:5px solid var(--green);padding-left:8px;margin:14px 0 4px}.bloque.trib{border-color:var(--coral);margin-top:26px}.dev{display:block;color:var(--mut);margin:4px 0}
 </style>
 </head>
 <body>
@@ -64,13 +65,20 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
  <nav role="tablist"><button data-t="res">Resumen</button><button data-t="ing">Ingresos</button><button data-t="egr">Egresos</button><button data-t="fic">Ficha</button><button data-t="inv">Inventario</button><button data-t="bak">Respaldo</button></nav>
 
  <section id="res">
-  <div class="kpis" id="kpis"></div>
-  <div class="card"><h2>Detalle por mes</h2><div class="scroll" id="months"></div></div>
-  <div class="card"><h2>Por alojamiento</h2><div class="scroll" id="props"></div></div>
+  <h2 class="bloque">Rentabilidad real · devengado por noches</h2>
+  <p class="note">Cada reserva se reparte entre sus noches. El día de salida no cuenta.</p>
+  <div class="kpis" id="kpis"></div><p class="note warn" id="dvnota"></p>
+  <div class="card"><h2>Utilidad por mes de estadía</h2><div class="scroll" id="months"></div></div>
+  <div class="card"><h2>Utilidad por alojamiento</h2><div class="scroll" id="props"></div></div>
+  <div class="actions"><button id="csvdev">Exportar utilidad por noches (CSV)</button></div>
+  <h2 class="bloque trib">Control tributario · percibido</h2>
+  <p class="note">El IR se calcula solo por fecha de cobro (desde 2026).</p>
+  <div class="kpis" id="pkpis"></div>
+  <div class="card"><h2>IR por mes de cobro</h2><div class="scroll" id="pmonths"></div></div>
  </section>
  <section id="ing">
   <div class="card"><h2>Importar reservas de Airbnb</h2><p class="note">Sube el CSV de pagos exportado desde Airbnb: todo el historial o solo un mes. Los registros ya importados no se repiten y los manuales no se modifican.</p><input type="file" id="abfile" accept=".csv,text/csv" hidden><div class="actions"><button class="pri" id="abbtn">Importar CSV de Airbnb</button></div></div>
-  <div class="card"><h2>Composición de ingresos</h2><div id="rsum"></div><p class="note warn">Los excluidos no suman en ingresos, utilidad ni IR estimado. Para SUNAT, los servicios que cobra el arrendador pueden formar parte de la renta: revisa la limpieza y las garantías retenidas.</p></div>
+  <div class="card"><h2>Composición de ingresos (percibido: fecha de cobro)</h2><div id="rsum"></div><p class="note warn">Los excluidos no suman en ingresos, utilidad ni IR estimado. Para SUNAT, los servicios que cobra el arrendador pueden formar parte de la renta: revisa la limpieza y las garantías retenidas.</p></div>
   <div class="card"><h2>Conceptos de ingreso</h2>
    <div class="actions"><button data-nc="ingreso">+ Agregar nuevo concepto de ingreso</button></div>
    <details><summary>Ver, renombrar o eliminar conceptos</summary><div class="chips" id="c-ingreso"></div></details>
@@ -171,7 +179,7 @@ function save(){if(locked){say('No se pudo leer o guardar el almacenamiento. Exp
 function opts(sel,list,val){sel.innerHTML=list.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');sel.value=list.some(o=>o[0]===val)?val:list[0][0]}
 function filters(){
  opts($('fp'),[...db.props.map(p=>[p.id,p.nombre]),['all','Todas (consolidado)']],$('fp').value||db.props[0]?.id);
- const ys=[...new Set([today().slice(0,4),...db.ing.map(x=>x.fecha.slice(0,4)),...db.cargos.map(x=>x.fecha.slice(0,4)),...db.egr.map(x=>x.periodo.slice(0,4))])].sort().reverse();
+ const ys=[...new Set([today().slice(0,4),...db.ing.map(x=>x.fecha.slice(0,4)),...db.cargos.map(x=>x.fecha.slice(0,4)),...db.ing.flatMap(x=>[...nochesPorMes(x).keys()].map(k=>k.slice(0,4))),...db.egr.map(x=>x.periodo.slice(0,4))])].sort().reverse();
  opts($('fy'),[...ys.map(y=>[y,y]),['all','Todos']],$('fy').value||today().slice(0,4));
  opts($('fm'),[['all','Todos'],...MES.map((m,i)=>[String(i+1).padStart(2,'0'),m])],$('fm').value||'all');
  $('guests').innerHTML=[...new Set(db.ing.map(x=>x.huesped))].map(g=>`<option value="${esc(g)}">`).join('');
@@ -192,6 +200,7 @@ function reservas(list){if(!list.length)return'<p class="note">Sin registros en 
  const afecta=[r,...si].some(c=>c.fecha.slice(0,7)>=IR_DESDE);
  return`<article class="res"><b>${esc(r.huesped)}</b><small>${esc(pname(r.prop))}${r.desde?` · Estadía ${fd(r.desde)}${r.hasta?' a '+fd(r.hasta):''}`:''}${r.nota?' · '+esc(r.nota):''}</small>
  <div class="row"><div>${esc(r.concepto)} <em>(base)</em><small>${can(r.canal)}${r.medio?' · '+esc(r.medio):''} · ${fd(r.fecha)}${inPeriod(r.fecha)?'':' · fuera del periodo filtrado'}</small></div><div class="amt">${S(r.monto)}</div></div>
+ ${textoDevengo(r)}
  ${si.length?`<h4>Adicionales que suman</h4>${si.map(linea).join('')}`:''}
  <div class="row total"><b>Ingreso total de la reserva</b><div class="amt">${S(tot)}</div></div>
  ${afecta?`<div class="row"><div>IR 5% (redondeado)<small>Renta de 1ra categoría (desde 2026)${db.baseIR==='airbnb'?' · simulación solo Airbnb':''}</small></div><div class="amt">− ${S(ir)}</div></div>`:'<div class="row"><div><small>Periodo anterior a 2026: sin IR en la app</small></div></div>'}
@@ -206,6 +215,18 @@ function irReservas(ing){const m=new Map();ing.forEach(x=>{if(x.fecha.slice(0,7)
  return[...m.values()].map(g=>({...g,monto:irEntero(g.base)}))}
 function irRows(ing){const m=new Map();irReservas(ing).forEach(g=>{const k=g.per+'|'+g.prop,t=m.get(k)||{per:g.per,prop:g.prop,base:0,monto:0};t.base=r2(t.base+g.base);t.monto+=g.monto;m.set(k,t)});
  return[...m.values()].sort((a,b)=>b.per.localeCompare(a.per))}
+// ---------- Devengado por noches (rentabilidad). El percibido (fecha de cobro) sigue siendo la base del IR
+function nochesPorMes(r){const m=new Map();if(!isDate(r.desde||'')||!isDate(r.hasta||'')||r.hasta<=r.desde)return m;
+ for(let t=Date.parse(r.desde),fin=Date.parse(r.hasta),i=0;t<fin&&i<3660;t+=864e5,i++){const k=new Date(t).toISOString().slice(0,7);m.set(k,(m.get(k)||0)+1)}return m}
+// Reparte en céntimos con redondeo acumulado: la suma de las partes es exactamente el total
+function reparte(monto,pesos){const N=pesos.reduce((a,p)=>a+p[1],0),c=Math.round(monto*100);let ac=0,prev=0;return pesos.map(([k,n])=>{ac+=n;const h=Math.round(c*ac/N),v=(h-prev)/100;prev=h;return[k,v,n]})}
+function devengoReserva(r){const cs=db.cargos.filter(c=>c.ingreso_id===r.id&&c.computa),items=[r,...cs.map(c=>({...c,prop:r.prop}))],noches=nochesPorMes(r),sin=!noches.size;
+ const pesos=sin?[[(r.desde||r.fecha).slice(0,7),1]]:[...noches],out=new Map(pesos.map(([k,n])=>[k,{per:k,prop:r.prop,res:r.id,noches:sin?0:n,a:0,d:0,ir:0,sin}]));
+ for(const[canal,f]of[['airbnb','a'],['directo','d']])reparte(sum(items.filter(x=>x.canal===canal)),pesos).forEach(([k,v])=>out.get(k)[f]=v);
+ reparte(sum(irReservas(items)),pesos).forEach(([k,v])=>out.get(k).ir=v);return[...out.values()]}
+function devengado(){const p=$('fp').value,g=norm($('fg').value);return db.ing.filter(r=>(p==='all'||r.prop===p)&&(!g||norm(r.huesped).includes(g))).flatMap(devengoReserva).filter(x=>inPeriod(x.per))}
+function utilidad(dv,egr){const s=(l,k)=>r2(l.reduce((t,x)=>t+x[k],0)),a=s(dv,'a'),d=s(dv,'d'),fi=sum(egr.filter(x=>x.cat==='fijo')),va=sum(egr.filter(x=>x.cat==='variable')),tr=sum(egr.filter(x=>x.cat==='tributo')),ir=s(dv,'ir'),i=r2(a+d),antes=r2(i-fi-va-tr);
+ return{a,d,i,fi,va,tr,ir,antes,n:r2(antes-ir),noches:dv.reduce((t,x)=>t+x.noches,0),sin:new Set(dv.filter(x=>x.sin).map(x=>x.res)).size}}
 function totals(ing,egr){const a=sum(ing.filter(x=>x.canal==='airbnb')),d=sum(ing.filter(x=>x.canal==='directo')),fi=sum(egr.filter(x=>x.cat==='fijo')),va=sum(egr.filter(x=>x.cat==='variable')),op=r2(fi+va),tr=sum(egr.filter(x=>x.cat==='tributo')),ir=sum(irRows(ing));
  return{a,d,i:r2(a+d),fi,va,op,tr,ir,t:r2(tr+ir),n:r2(a+d-op-tr-ir)}}
 const pname=id=>db.props.find(p=>p.id===id)?.nombre||'Sin alojamiento';
@@ -216,15 +237,22 @@ function rows(list,type){if(!list.length)return'<p class="note">Sin registros en
  return`<div class="row"><div><b>${esc(t)}</b><small>${esc(s)} · ${esc(pname(x.prop))}${x.nota?' · '+esc(x.nota):''}</small></div><div><div class="amt">${S(x.monto)}</div><div class="acts"><button data-ed="${type}:${x.id}">Editar</button><button class="del" data-rm="${type}:${x.id}">Borrar</button></div></div></div>`}).join('')}
 function table(head,body){return body.length?`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="note">Sin registros en este filtro.</p>'}
 const cols=t=>[S(t.a),S(t.d),S(t.fi),S(t.va),S(t.t),`<b>${S(t.n)}</b>`];
+const kpi=(n,v,s,c='')=>`<div class="k ${c}"><span>${n}</span><strong>${S(v)}</strong><small>${s}</small></div>`;
+function pintaResumen(g,ing,egr,excl,t){const dv=devengado(),u=utilidad(dv,egr);
+ $('kpis').innerHTML=kpi(g?'Neto del huésped (devengado, menos IR)':'Utilidad neta real',u.n,g?'No descuenta gastos ni predial':u.i?`Margen ${(u.n/u.i*100).toFixed(1)}% de lo devengado`:'Sin noches ni ingresos en este periodo','net')
+  +kpi('Ingresos devengados',u.i,`${u.noches} noches`)+kpi('Utilidad antes de IR',u.antes,'Devengado menos gastos y predial')+kpi('IR atribuido a las noches',u.ir,'Mismo IR, repartido por estadía')+kpi('Airbnb',u.a,'Devengado')+kpi('Fuera de plataforma',u.d,'Devengado')+kpi('Gastos fijos',u.fi,'Bloque A')+kpi('Gastos variables',u.va,'Bloque B')+kpi('Predial, arbitrios y otros',u.tr,'Monto manual');
+ $('dvnota').textContent=u.sin?`Registros sin fechas de estadía válidas: ${u.sin}. Se asignan completos al mes de inicio o, si no hay, al de cobro.`:'';
+ const head=['Noches','Ingresos','Fijos','Variables','Tributos','Antes de IR','IR atrib.','Utilidad'],fila=(l,e)=>{const x=utilidad(l,e);return[x.noches,S(x.i),S(x.fi),S(x.va),S(x.tr),S(x.antes),S(x.ir),S(x.n)]};
+ const ms=[...new Set([...dv.map(x=>x.per),...egr.map(x=>x.periodo)])].sort().reverse();
+ $('months').innerHTML=table(['Mes',...head],ms.map(m=>[per(m),...fila(dv.filter(x=>x.per===m),egr.filter(x=>x.periodo===m))]));
+ const ps=db.props.filter(p=>$('fp').value==='all'||p.id===$('fp').value);
+ $('props').innerHTML=table(['Alojamiento',...head],ps.map(p=>[esc(p.nombre),...fila(dv.filter(x=>x.prop===p.id),egr.filter(x=>x.prop===p.id))]));
+ $('pkpis').innerHTML=kpi('Cobrado (percibido)',t.i,'Por fecha de cobro')+kpi('IR 5%',t.ir,db.baseIR==='total'?'Sobre el total':'Solo Airbnb')+kpi('Cobros excluidos',sum(excl),'No son ingreso: no suman');
+ $('pmonths').innerHTML=table(['Mes de cobro','Cobrado','Base IR','IR 5%'],[...new Set(ing.map(x=>x.fecha.slice(0,7)))].sort().reverse().map(m=>{const l=ing.filter(x=>x.fecha.startsWith(m)),r=irRows(l);return[per(m),S(sum(l)),S(r2(r.reduce((a,x)=>a+x.base,0))),S(sum(r))]}))}
+function textoDevengo(r){const l=devengoReserva(r);return l[0].sin?'<small class="dev">Sin fechas de estadía: no se prorratea</small>':`<small class="dev">Devengado: ${l.map(x=>`${per(x.per)} · ${x.noches} ${x.noches===1?'noche':'noches'} · ${S(r2(x.a+x.d))}`).join(' | ')}</small>`}
 function render(){filters();const{g,base,extra,excl,res,ing,egr}=data(),t=totals(ing,egr);
  const k=(n,v,s,c='')=>`<div class="k ${c}"><span>${n}</span><strong>${S(v)}</strong><small>${s}</small></div>`;
- $('kpis').innerHTML=k(g?'Neto del huésped (ingresos menos IR)':'Utilidad neta real',t.n,g?'No descuenta gastos ni predial, que no son por huésped':t.i?`Margen ${(t.n/t.i*100).toFixed(1)}% de los ingresos`:'Registra tu primer ingreso','net')
-  +k('Ingresos totales',t.i,'Airbnb + directo')+k('Airbnb',t.a,'Plataforma')+k('Fuera de plataforma',t.d,'Directos')+k('Gastos fijos',t.fi,'Bloque A')+k('Gastos variables',t.va,'Bloque B')+k('Tributos totales',t.t,'Predial, arbitrios, otros + IR')+k('IR 5%',t.ir,db.baseIR==='total'?'Sobre el total':'Solo Airbnb')+k('Predial, arbitrios y otros',t.tr,'Monto manual')+k('Cobros excluidos',sum(excl),'No son ingreso: no suman');
- const head=['Airbnb','Directo','Fijos','Variables','Tributos','Neto'];
- const ms=[...new Set([...ing.map(x=>x.fecha.slice(0,7)),...egr.map(x=>x.periodo)])].sort().reverse();
- $('months').innerHTML=table(['Mes',...head],ms.map(m=>[per(m),...cols(totals(ing.filter(x=>x.fecha.startsWith(m)),egr.filter(x=>x.periodo===m)))]));
- const ps=db.props.filter(p=>$('fp').value==='all'||p.id===$('fp').value);
- $('props').innerHTML=table(['Alojamiento',...head],ps.map(p=>[esc(p.nombre),...cols(totals(ing.filter(x=>x.prop===p.id),egr.filter(x=>x.prop===p.id)))]));
+ pintaResumen(g,ing,egr,excl,t);
  const by=(a,f)=>[...a].sort((x,y)=>y[f].localeCompare(x[f]));
  $('la').innerHTML=reservas(by(res.filter(x=>x.canal==='airbnb'),'fecha'));$('ld').innerHTML=reservas(by(res.filter(x=>x.canal==='directo'),'fecha'));
  $('rsum').innerHTML=[['Tarifa y registros base',sum(base)],['Adicionales que suman',sum(extra)],['Total de ingresos',r2(sum(base)+sum(extra))],['IR 5% (suma por reserva, redondeado)',sum(irRows(ing))],['Ingreso neto después de IR',r2(sum(ing)-sum(irRows(ing)))],['Excluidos (no son ingreso)',sum(excl)]].map(([n,v])=>`<div class="row"><div>${n}</div><div class="amt">${S(v)}</div></div>`).join('');
@@ -415,6 +443,9 @@ $('csv').onclick=()=>{const{base,extra,excl,egr,ing}=data(),q=v=>{let s=String(v
  const f=(t,x,res,cuenta)=>{const k=res+'|'+x.fecha.slice(0,7),g=cuenta&&(db.baseIR!=='airbnb'||x.canal==='airbnb')&&irs.get(k);if(g)irs.delete(k);return[t,pname(x.prop),x.fecha,x.canal,x.concepto,x.huesped,x.medio||'',res,x.monto,g?g.monto:'',g?r2(g.base-g.monto):'']};
  const l=[['Tipo','Alojamiento','Fecha/Periodo','Canal','Concepto','Huésped','Medio','Reserva','Monto','IR reserva','Neto reserva (base IR - IR)'],...base.map(x=>f('Ingreso base',x,x.id,true)),...extra.map(x=>f('Ingreso adicional',x,x.ingreso_id,true)),...excl.map(x=>f('EXCLUIDO (no es ingreso)',x,x.ingreso_id)),...egr.map(x=>[x.cat,pname(x.prop),x.periodo,'',x.concepto,'','','',x.monto]),...irRows(ing).map(r=>['IR estimado',pname(r.prop),r.per,'','IR 5%','','','',r.monto])];
  download('rentaly-control.csv','\ufeff'+l.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
+$('csvdev').onclick=()=>{const{egr}=data(),q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+ const l=[['Mes de estadía','Alojamiento','Huésped','Inicio','Fin','Noches del mes','Airbnb devengado','Fuera devengado','IR atribuido','Neto de IR'],...devengado().sort((a,b)=>a.per.localeCompare(b.per)).map(x=>{const r=db.ing.find(i=>i.id===x.res);return[x.per,pname(x.prop),r.huesped,r.desde||'',r.hasta||'',x.noches,x.a,x.d,x.ir,r2(x.a+x.d-x.ir)]}),...egr.map(x=>[x.periodo,pname(x.prop),'Gasto: '+x.concepto,'','','','','','',-x.monto])];
+ download('rentaly-utilidad-por-noches.csv','﻿'+l.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
 $('imp').onclick=async()=>{let d,conMarcas;try{const f=$('file').files[0];d=JSON.parse(f?await f.text():$('paste').value);if(!valid(d))throw 0;conMarcas=!!d.marcas;migrate(d)}catch(e){say('El respaldo no es válido');return}
  open_(`Importar ${d.ing.length} ingresos y ${d.egr.length} egresos`,[{n:'modo',l:'Cómo importar',o:[['merge','Combinar (el archivo prevalece)'],['replace','Reemplazar todo']]}],f=>{if(f.modo==='replace'){db=d;locked=false}else{for(const k of['props','ing','egr','fichas','inventario','cargos',...(conMarcas?['marcas']:[])]){const m=new Map(db[k].map(x=>[x.id,x]));d[k].forEach(x=>m.set(x.id,x));db[k]=[...m.values()]}{const m=new Map(db.fichas.map(x=>[x.propiedad_id,x]));db.fichas=[...m.values()]}{const v=new Map(),eq={};db.marcas=db.marcas.filter(m=>{const k=norm(m.nombre);if(v.has(k)){eq[m.id]=v.get(k);return false}v.set(k,m.id);return true});db.inventario.forEach(i=>{if(eq[i.marca_id])i.marca_id=eq[i.marca_id]})}for(const k in BASE)d.conceptos[k].forEach(c=>addC(db,k,c));migrate(db)}$('file').value='';$('paste').value='';tab='res';say('Respaldo importado')},'Importar')};
 render();
