@@ -407,19 +407,22 @@ function posiblesManuales(pagos){const por={},usados=new Set(),dup=new Set(),nom
 function planAirbnb(datos,o){const dup=posiblesManuales(datos.pagos),hay=new Set([...db.ing,...db.cargos].map(x=>x.id));
  const sel=datos.pagos.map(p=>({...p,fecha:o.base==='emi'?p.emi:p.llega||p.emi})).filter(p=>o.alcance==='todo'||p.fecha.startsWith(o.alcance));
  const ya=sel.filter(p=>hay.has(p.id)),man=sel.filter(p=>!hay.has(p.id)&&dup.has(p.code)),nuevos=sel.filter(p=>!hay.has(p.id)&&(o.dup==='importar'||!dup.has(p.code))).sort((a,b)=>a.fecha.localeCompare(b.fecha));
- return{ya,man,nuevos}}
+ const reg=p=>db.ing.find(x=>x.id===p.id)||db.cargos.find(x=>x.id===p.id);
+ // Pagos ya importados con la fecha de llegada al banco: se corrigen a la fecha de envío si nadie los editó
+ const fechas=o.base==='emi'?ya.filter(p=>p.llega&&p.llega!==p.emi&&reg(p)?.fecha===p.llega):[];
+ return{ya,man,nuevos,fechas,reg}}
 function aplicaAirbnb(nuevos,prop){const concepto=addC(db,'ingreso','Alquiler por estadía');
  for(const p of nuevos){const r=db.ing.find(x=>x.id.startsWith('ab-'+p.code+'-')),nota='Airbnb '+p.code;
   if(r)db.cargos.push({id:p.id,ingreso_id:r.id,concepto:'Pago adicional de la estadía',canal:'airbnb',medio:'',fecha:p.fecha,monto:p.monto,computa:true,nota});
   else db.ing.push({id:p.id,prop,canal:'airbnb',concepto,fecha:p.fecha,monto:p.monto,huesped:p.huesped,desde:p.desde,hasta:p.hasta,medio:'',nota})}}
 function formAirbnb(datos){const meses=[...new Set(datos.pagos.flatMap(p=>[p.emi,p.llega]).filter(Boolean).map(d=>d.slice(0,7)))].sort().reverse();
  open_('Importar CSV de Airbnb',[propF(curProp()),{n:'alcance',l:'Qué importar',o:[['todo','Todo (global)'],...meses.map(m=>[m,'Solo '+per(m)])]},
-  {n:'base',l:'Fecha de cobro',o:[['llega','Llegada al banco'],['emi','Emisión Airbnb']]},{n:'dup',l:'Si parece registrado a mano',o:[['omitir','Omitir'],['importar','Importar igual']]}],f=>{
-  const{nuevos}=planAirbnb(datos,f);if(!nuevos.length)return'No hay pagos nuevos para importar con estas opciones';aplicaAirbnb(nuevos,f.prop);
-  tab='ing';filters();$('fp').value=f.prop;$('fy').value=f.alcance==='todo'?'all':f.alcance.slice(0,4);$('fm').value=f.alcance==='todo'?'all':f.alcance.slice(5);$('fg').value='';say('Pagos importados: '+nuevos.length)},'Importar');
+  {n:'base',l:'Fecha de cobro',o:[['emi','Fecha en que Airbnb envía el pago'],['llega','Llegada al banco (no recomendada)']]},{n:'dup',l:'Si parece registrado a mano',o:[['omitir','Omitir'],['importar','Importar igual']]}],f=>{
+  const{nuevos,fechas,reg}=planAirbnb(datos,f);if(!nuevos.length&&!fechas.length)return'No hay pagos nuevos ni fechas por corregir con estas opciones';aplicaAirbnb(nuevos,f.prop);fechas.forEach(p=>{const x=reg(p);x.fecha=p.emi;delete x.fecha_orig});
+  tab='ing';filters();$('fp').value=f.prop;$('fy').value=f.alcance==='todo'?'all':f.alcance.slice(0,4);$('fm').value=f.alcance==='todo'?'all':f.alcance.slice(5);$('fg').value='';say('Pagos importados: '+nuevos.length+(fechas.length?' · fechas corregidas: '+fechas.length:''))},'Importar');
  const el=document.createElement('div');el.id='abprev';el.className='note';$('derr').before(el);
- const ver=()=>{const o=Object.fromEntries(new FormData($('frm'))),{ya,man,nuevos}=planAirbnb(datos,o);
-  el.innerHTML=`<p><b>Se importarán ${nuevos.length} pagos · ${S(sum(nuevos))}</b><br>Ya importados antes: ${ya.length}<br>Posibles duplicados manuales: ${man.length}${datos.omitidas?`<br>Filas no reconocidas (no se importan): ${datos.omitidas}`:''}${datos.limpieza?`<br>Atención: ${datos.limpieza} filas traen tarifa de limpieza; revisa su importe.`:''}</p>${man.length?`<details><summary>Ver posibles duplicados</summary>${man.map(p=>`<div>${esc(p.huesped)} · ${fd(p.fecha)} · ${S(p.monto)}</div>`).join('')}</details>`:''}`};
+ const ver=()=>{const o=Object.fromEntries(new FormData($('frm'))),{ya,man,nuevos,fechas}=planAirbnb(datos,o);
+  el.innerHTML=`<p><b>Se importarán ${nuevos.length} pagos · ${S(sum(nuevos))}</b><br>Ya importados antes: ${ya.length}${fechas.length?` · con fecha a corregir (de llegada al banco a envío): ${fechas.length}`:''}<br>Posibles duplicados manuales: ${man.length}${datos.omitidas?`<br>Filas no reconocidas (no se importan): ${datos.omitidas}`:''}${datos.limpieza?`<br>Atención: ${datos.limpieza} filas traen tarifa de limpieza; revisa su importe.`:''}</p>${man.length?`<details><summary>Ver posibles duplicados</summary>${man.map(p=>`<div>${esc(p.huesped)} · ${fd(p.fecha)} · ${S(p.monto)}</div>`).join('')}</details>`:''}`};
  $('frm').onchange=ver;ver()}
 $('abbtn').onclick=()=>$('abfile').click();
 $('abfile').onchange=async()=>{const f=$('abfile').files[0];if(!f)return;try{const d=leeAirbnb(await f.text());if(!d.pagos.length)throw'El archivo no tiene pagos para importar';formAirbnb(d)}catch(e){say(typeof e==='string'?e:'No se pudo leer el archivo')}$('abfile').value=''};
