@@ -49,6 +49,7 @@ dl{margin:0}dt{font-size:13px;color:var(--mut);margin-top:8px}dd{margin:0;white-
 .bloque{font-size:17px;border-left:5px solid var(--green);padding-left:8px;margin:14px 0 4px}.bloque.trib{border-color:var(--coral);margin-top:26px}.dev{display:block;color:var(--mut);margin:4px 0}
 .mover{background:rgba(44,127,133,.08);border-radius:8px;padding:6px 8px;margin:4px 0}.mover .acts{justify-content:flex-start;flex-wrap:wrap}#dlg{max-height:90vh;overflow:auto}
 .rsub{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.rsub button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--green)}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}#rep .row.total{border-top:2px solid var(--green)}#rep label select,#rep label input{width:100%}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -163,7 +164,7 @@ const MARCAS=['Samsung','LG','Sony','Panasonic','Philips','TCL','Hisense','Xiaom
 const semilla=()=>MARCAS.map(n=>({id:'m-'+n.toLowerCase().replace(/[^a-z0-9]+/g,'-'),nombre:n}));
 // Cobros adicionales de una reserva y si suman a los ingresos
 const TIPOS={'Entrada temprana (early check-in)':'si','Salida tardía (late check-out)':'si','Huésped adicional':'si','Noche adicional':'si','Garantía retenida':'no','Tarifa de limpieza':'no','Cobro por cuenta de terceros':'no'};
-const validCob=d=>(d.reservaPct===undefined||(Number.isFinite(d.reservaPct)&&d.reservaPct>=0&&d.reservaPct<=100))&&(d.ajustesIR===undefined||(Array.isArray(d.ajustesIR)&&d.ajustesIR.every(a=>isId(a.prop)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(a.per)&&Number.isFinite(a.monto)&&a.monto>=0)))&&[...(Array.isArray(d.ing)?d.ing:[]),...(Array.isArray(d.cargos)?d.cargos:[])].every(x=>x&&(x.fecha_orig===undefined||isDate(x.fecha_orig)))&&(d.marcas===undefined||(Array.isArray(d.marcas)&&d.marcas.every(x=>isId(x.id)&&typeof x.nombre==='string')))
+const validCob=d=>(d.reservaPct===undefined||(Number.isFinite(d.reservaPct)&&d.reservaPct>=0&&d.reservaPct<=100))&&(d.ajustesIR===undefined||(Array.isArray(d.ajustesIR)&&d.ajustesIR.every(a=>isId(a.prop)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(a.per)&&Number.isFinite(a.monto)&&a.monto>=0)))&&[...(Array.isArray(d.ing)?d.ing:[]),...(Array.isArray(d.cargos)?d.cargos:[])].every(x=>x&&(x.fecha_orig===undefined||isDate(x.fecha_orig))&&(x.sin_ir===undefined||typeof x.sin_ir==='boolean'))&&(d.marcas===undefined||(Array.isArray(d.marcas)&&d.marcas.every(x=>isId(x.id)&&typeof x.nombre==='string')))
  &&(d.cargos===undefined||(Array.isArray(d.cargos)&&d.cargos.every(x=>isId(x.id)&&isId(x.ingreso_id)&&typeof x.concepto==='string'&&typeof x.medio==='string'&&['airbnb','directo'].includes(x.canal)&&typeof x.computa==='boolean'&&isDate(x.fecha)&&Number.isFinite(x.monto)&&x.monto>=0)))
  &&(d.inventario===undefined||(Array.isArray(d.inventario)&&d.inventario.every(x=>x&&(!x.marca_id||isId(x.marca_id)))));
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -193,7 +194,7 @@ function filters(){
 const inPeriod=p=>($('fy').value==='all'||p.slice(0,4)===$('fy').value)&&($('fm').value==='all'||p.slice(5,7)===$('fm').value);
 function data(){const p=$('fp').value,g=norm($('fg').value),mine=x=>p==='all'||x.prop===p;
  const mias=db.ing.filter(x=>mine(x)&&(!g||norm(x.huesped).includes(g))),m=new Map(mias.map(x=>[x.id,x]));
- const cs=db.cargos.filter(c=>m.has(c.ingreso_id)).map(c=>{const r=m.get(c.ingreso_id);return{...c,prop:r.prop,huesped:r.huesped}});
+ const cs=db.cargos.filter(c=>m.has(c.ingreso_id)).map(c=>{const r=m.get(c.ingreso_id);return{...c,prop:r.prop,huesped:r.huesped,sin_ir:r.sin_ir}});
  const base=mias.filter(x=>inPeriod(x.fecha)),extra=cs.filter(c=>c.computa&&inPeriod(c.fecha)),excl=cs.filter(c=>!c.computa&&inPeriod(c.fecha));
  const res=mias.filter(r=>inPeriod(r.fecha)||cs.some(c=>c.ingreso_id===r.id&&inPeriod(c.fecha)));
  // ing = solo lo que cuenta como ingreso (tarifa base + adicionales que suman)
@@ -202,15 +203,15 @@ function reservas(list){if(!list.length)return'<p class="note">Sin registros en 
  const can=c=>c==='airbnb'?'Airbnb':'Fuera de plataforma';
  return list.map(r=>{const cs=db.cargos.filter(c=>c.ingreso_id===r.id).sort((a,b)=>a.fecha.localeCompare(b.fecha)),si=cs.filter(c=>c.computa),no=cs.filter(c=>!c.computa);
  const linea=c=>`${''}<div class="row"><div>${esc(c.concepto)}<small>${can(c.canal)}${c.medio?' · '+esc(c.medio):''} · ${fd(c.fecha)}${inPeriod(c.fecha)?'':' · fuera del periodo filtrado'}${c.nota?' · '+esc(c.nota):''}</small></div><div><div class="amt${c.computa?'':' fuera'}">${S(c.monto)}</div><div class="acts"><button data-ce="${c.id}">Editar</button><button class="del" data-cd="${c.id}">Borrar</button></div></div></div>${botonesMes(c,'c')}`;
- const tot=r2(r.monto+sum(si)),ir=sum(irReservas([r,...si.map(c=>({...c,prop:r.prop}))]));
- const afecta=[r,...si].some(c=>c.fecha.slice(0,7)>=IR_DESDE);
+ const tot=r2(r.monto+sum(si)),ir=sum(irReservas([r,...si.map(c=>({...c,prop:r.prop,sin_ir:r.sin_ir}))]));
+ const afecta=!r.sin_ir&&[r,...si].some(c=>c.fecha.slice(0,7)>=IR_DESDE);
  return`<article class="res"><b>${esc(r.huesped)}</b><small>${esc(pname(r.prop))}${r.desde?` · Estadía ${fd(r.desde)}${r.hasta?' a '+fd(r.hasta):''}`:''}${r.nota?' · '+esc(r.nota):''}</small>
  <div class="row"><div>${esc(r.concepto)} <em>(base)</em><small>${can(r.canal)}${r.medio?' · '+esc(r.medio):''} · ${fd(r.fecha)}${inPeriod(r.fecha)?'':' · fuera del periodo filtrado'}</small></div><div class="amt">${S(r.monto)}</div></div>
  ${botonesMes(r,'i')}
  ${textoDevengo(r)}
  ${si.length?`<h4>Adicionales que suman</h4>${si.map(linea).join('')}`:''}
  <div class="row total"><b>Ingreso total de la reserva</b><div class="amt">${S(tot)}</div></div>
- ${afecta?`<div class="row"><div>IR 5% (redondeado)<small>Renta de 1ra categoría (desde 2026)${db.baseIR==='airbnb'?' · simulación solo Airbnb':''}</small></div><div class="amt">− ${S(ir)}</div></div>`:'<div class="row"><div><small>Periodo anterior a 2026: sin IR en la app</small></div></div>'}
+ ${afecta?`<div class="row"><div>IR 5% (redondeado)<small>Renta de 1ra categoría (desde 2026)${db.baseIR==='airbnb'?' · simulación solo Airbnb':''}</small></div><div class="amt">− ${S(ir)}</div></div>`:`<div class="row"><div><small>${r.sin_ir?'Marcado sin IR: no calcula impuesto a la renta':'Periodo anterior a 2026: sin IR en la app'}</small></div></div>`}
  <div class="row total"><b>Ingreso neto de la reserva</b><div class="amt">${S(r2(tot-ir))}</div></div>
  ${no.length?`<div class="excl"><h4>No son ingreso (no suman): ${S(sum(no))}</h4>${no.map(linea).join('')}</div>`:''}
  <div class="actions"><button class="pri" data-cn="${r.id}">+ Cobro adicional</button><button data-ed="i:${r.id}">Editar reserva</button><button class="del" data-rm="i:${r.id}">Borrar</button></div></article>`}).join('')}
@@ -218,10 +219,10 @@ function reservas(list){if(!list.length)return'<p class="note">Sin registros en 
 // IR 5%: se calcula por reserva (y mes de cobro) y se redondea a soles enteros: 0.50 sube, 0.49 baja
 const IR_DESDE='2026-01';// antes de 2026 la app no clasifica ni estima IR de 1ra categoría
 const irEntero=base=>Math.round(Math.round(base*100)*5/10000);
-function irCalc(ing){const m=new Map();ing.forEach(x=>{if(x.fecha.slice(0,7)<IR_DESDE||(db.baseIR==='airbnb'&&x.canal!=='airbnb'))return;const res=x.ingreso_id||x.id,per=x.fecha.slice(0,7),k=res+'|'+per,g=m.get(k)||{res,per,prop:x.prop,base:0};g.base=r2(g.base+x.monto);m.set(k,g)});
+function irCalc(ing){const m=new Map();ing.forEach(x=>{if(x.sin_ir||x.fecha.slice(0,7)<IR_DESDE||(db.baseIR==='airbnb'&&x.canal!=='airbnb'))return;const res=x.ingreso_id||x.id,per=x.fecha.slice(0,7),k=res+'|'+per,g=m.get(k)||{res,per,prop:x.prop,base:0};g.base=r2(g.base+x.monto);m.set(k,g)});
  return[...m.values()].map(g=>({...g,monto:irEntero(g.base)}))}
 const ajuste=(prop,p)=>db.baseIR==='total'?db.ajustesIR.find(a=>a.prop===prop&&a.per===p):undefined;
-const todosIngresos=()=>{const m=new Map(db.ing.map(r=>[r.id,r]));return[...db.ing,...db.cargos.filter(c=>c.computa&&m.has(c.ingreso_id)).map(c=>({...c,prop:m.get(c.ingreso_id).prop}))]};
+const todosIngresos=()=>{const m=new Map(db.ing.map(r=>[r.id,r]));return[...db.ing,...db.cargos.filter(c=>c.computa&&m.has(c.ingreso_id)).map(c=>({...c,prop:m.get(c.ingreso_id).prop,sin_ir:m.get(c.ingreso_id).sin_ir}))]};
 // El importe ajustado (declarado) de un mes se reparte entre las reservas cobradas en ese mes
 function irReservas(ing){const l=irCalc(ing);if(db.baseIR!=='total'||!db.ajustesIR.length)return l;const todo=irCalc(todosIngresos()),mapa=new Map();
  for(const a of db.ajustesIR){const gs=todo.filter(g=>g.prop===a.prop&&g.per===a.per);if(!gs.length)continue;const campo=gs.some(g=>g.monto>0)?'monto':'base';reparte(a.monto,gs.map(g=>[g.res,g[campo]])).forEach(([res,v])=>mapa.set(res+'|'+a.per,v))}
@@ -286,6 +287,7 @@ function render(){filters();const{g,base,extra,excl,res,ing,egr}=data(),t=totals
  for(const i of['fy','fm','fg'])$(i).closest('label').hidden=tab==='fic'||tab==='inv'||tab==='rep';
  $('last').textContent=db.respaldo?'Último respaldo exportado: '+fd(db.respaldo):'Aún no has exportado un respaldo.';
  const vacio=!db.props.length;$('empty').hidden=!vacio;$('filtros').hidden=$('barra').hidden=document.querySelector('nav').hidden=vacio;
+ {const v={addP:tab==='res',editP:tab==='res',addI:tab==='ing',addE:tab==='egr'};for(const k in v)$(k).hidden=!v[k];$('barra').hidden=vacio||!Object.values(v).some(Boolean);$('filtros').hidden=vacio||tab==='bak'}
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==(vacio&&tab!=='bak'?'':tab));document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
 }
 let luego=null,onOk,tarea=0,foto='';
@@ -301,9 +303,9 @@ const propF=v=>({n:'prop',l:'Alojamiento',o:db.props.map(p=>[p.id,p.nombre]),v})
 const montoF=v=>({n:'monto',l:'Monto (S/)',v:v??'',x:'inputmode="decimal" required'});
 function put(arr,old,o){if(old)Object.assign(old,o);else db[arr].push({id:uid(),...o})}
 const nuevoF={n:'nuevo',l:'+ Agregar nuevo concepto (opcional)',v:'',x:'placeholder="Escríbelo si no está en la lista"'};
-function formI(x){open_(x?'Editar reserva / ingreso':'Nueva reserva / ingreso',[propF(x?.prop||curProp()),{n:'canal',l:'Canal',o:[['airbnb','Airbnb'],['directo','Fuera de plataforma']],v:x?.canal},{n:'concepto',l:'Concepto de ingreso',o:db.conceptos.ingreso.map(c=>[c,c]),v:x?.concepto},nuevoF,{n:'fecha',l:'Fecha de cobro',t:'date',v:x?.fecha||today(),x:'required'},montoF(x?.monto),{n:'huesped',l:'Huésped (opcional)',v:x?.huesped||'',x:'list="guests" placeholder="Huésped sin registrar"'},{n:'desde',l:'Inicio de estadía (opcional)',t:'date',v:x?.desde||''},{n:'hasta',l:'Fin de estadía (opcional)',t:'date',v:x?.hasta||''},{n:'medio',l:'Medio de pago (opcional)',v:x?.medio||'',x:'placeholder="Transferencia, efectivo, Yape…"'},{n:'nota',l:'Nota',v:x?.nota||''},{n:'mas',l:'Después de guardar',o:[['no','Solo guardar'],['si','Agregar un cobro adicional a esta reserva']]}],f=>{
+function formI(x){open_(x?'Editar reserva / ingreso':'Nueva reserva / ingreso',[propF(x?.prop||curProp()),{n:'canal',l:'Canal',o:[['airbnb','Airbnb'],['directo','Fuera de plataforma']],v:x?.canal},{n:'concepto',l:'Concepto de ingreso',o:db.conceptos.ingreso.map(c=>[c,c]),v:x?.concepto},nuevoF,{n:'fecha',l:'Fecha de cobro',t:'date',v:x?.fecha||today(),x:'required'},montoF(x?.monto),{n:'huesped',l:'Huésped (opcional)',v:x?.huesped||'',x:'list="guests" placeholder="Huésped sin registrar"'},{n:'desde',l:'Inicio de estadía (opcional)',t:'date',v:x?.desde||''},{n:'hasta',l:'Fin de estadía (opcional)',t:'date',v:x?.hasta||''},{n:'medio',l:'Medio de pago (opcional)',v:x?.medio||'',x:'placeholder="Transferencia, efectivo, Yape…"'},{n:'nota',l:'Nota',v:x?.nota||''},{n:'sir',l:'Impuesto a la renta (5%)',o:[['no','Sí, calcula IR'],['si','No calcula IR']],v:x?.sin_ir?'si':'no'},{n:'mas',l:'Después de guardar',o:[['no','Solo guardar'],['si','Agregar un cobro adicional a esta reserva']]}],f=>{
  const m=money(f.monto);if(m===null)return'Escribe un monto válido, por ejemplo 350.50';if(!isDate(f.fecha))return'Indica la fecha de cobro';if(f.desde&&f.hasta&&f.hasta<f.desde)return'El fin de estadía es anterior al inicio';
- const{nuevo,mas,...r}=f;put('ing',x,{...r,concepto:addC(db,'ingreso',nuevo)||f.concepto,monto:m,huesped:f.huesped.trim()||'Huésped sin registrar'});tab='ing';showPeriod(f.fecha,f.prop,!!x);if(mas==='si'){const id=(x||db.ing[db.ing.length-1]).id;luego=()=>formCargo(id)}})}
+ const{nuevo,mas,sir,...r}=f;put('ing',x,{...r,sin_ir:sir==='si',concepto:addC(db,'ingreso',nuevo)||f.concepto,monto:m,huesped:f.huesped.trim()||'Huésped sin registrar'});tab='ing';showPeriod(f.fecha,f.prop,!!x);if(mas==='si'){const id=(x||db.ing[db.ing.length-1]).id;luego=()=>formCargo(id)}})}
 function formE(x,bloque){const list=Object.keys(BLOQUE).flatMap(k=>db.conceptos[k].map(c=>[k+'|'+c,BLOQUE[k]+' · '+c]));
  const sel=x?x.cat+'|'+x.concepto:bloque?bloque+'|'+db.conceptos[bloque][0]:undefined;
  open_(x?'Editar egreso':'Nuevo egreso',[propF(x?.prop||curProp()),{n:'tipo',l:'Concepto',o:list,v:sel},nuevoF,{n:'bloque',l:'Bloque del concepto nuevo',o:Object.entries(BLOQUE),v:x?.cat||bloque||'fijo'},{n:'periodo',l:'Periodo',t:'month',v:x?.periodo||today().slice(0,7),x:'required placeholder="AAAA-MM"'},montoF(x?.monto),{n:'nota',l:'Nota',v:x?.nota||''}],f=>{
