@@ -426,7 +426,8 @@ $('abfile').onchange=async()=>{const f=$('abfile').files[0];if(!f)return;try{con
 // ---------- Reasignar el mes de cobro de un pago de Airbnb (conserva la fecha original)
 function mueveMes(f,n){const y=+f.slice(0,4),m=+f.slice(5,7)-1+n,fin=new Date(Date.UTC(y,m+1,0));return fin.toISOString().slice(0,8)+String(Math.min(+f.slice(8),fin.getUTCDate())).padStart(2,'0')}
 const desfase=x=>x.fecha_orig?(+x.fecha.slice(0,4)-+x.fecha_orig.slice(0,4))*12+(+x.fecha.slice(5,7))-(+x.fecha_orig.slice(5,7)):0;
-function botonesMes(x,t){if(!x.id.startsWith('ab-'))return'';const n=desfase(x),b=(v,l)=>`<button type="button" data-mv="${t}:${x.id}:${v}">${l}</button>`;
+function botonesMes(x,t){return'';// desactivado: el mes se ajusta editando las fechas
+ const n=desfase(x),b=(v,l)=>`<button type="button" data-mv="${t}:${x.id}:${v}">${l}</button>`;
  return`<div class="mover"><small>Mes de cobro: <b>${per(x.fecha.slice(0,7))}</b>${n?` (original ${fd(x.fecha_orig)})`:''}</small><div class="acts">${n>-1?b(-1,'◀ Mes anterior'):''}${n<1?b(1,'Mes siguiente ▶'):''}</div></div>`}
 function reasigna(t,id,v){const x=db[t==='i'?'ing':'cargos'].find(k=>k.id===id);if(!x)return;const orig=x.fecha_orig||x.fecha,n=desfase(x)+v;if(Math.abs(n)>1)return;
  const antes=JSON.stringify(db);if(n){x.fecha_orig=orig;x.fecha=mueveMes(orig,n)}else{x.fecha=orig;delete x.fecha_orig}
@@ -496,7 +497,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(D.ce){const c=db.cargos.find(v=>v.id===D.ce);formCargo(c.ingreso_id,c)}
  if(D.cd){const c=db.cargos.find(v=>v.id===D.cd);open_('¿Borrar el cobro '+c.concepto+' de '+S(c.monto)+'?',[],()=>{db.cargos=db.cargos.filter(v=>v!==c)},'Borrar')}
  if(b.id==='marcas')abreMarcas();
- if(D.mv){const[t,id,v]=D.mv.split(':');reasigna(t,id,+v)}
  if(D.aj){const[p,m]=D.aj.split(':');formAjuste(p,m)}
  if(D.fe)formFicha(D.fe);
  if(D.fd)open_('¿Eliminar la ficha de '+pname(D.fd)+'?',[],()=>{db.fichas=db.fichas.filter(f=>f.propiedad_id!==D.fd)},'Eliminar');
