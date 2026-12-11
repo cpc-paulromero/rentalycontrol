@@ -164,14 +164,14 @@ const MARCAS=['Samsung','LG','Sony','Panasonic','Philips','TCL','Hisense','Xiaom
 const semilla=()=>MARCAS.map(n=>({id:'m-'+n.toLowerCase().replace(/[^a-z0-9]+/g,'-'),nombre:n}));
 // Cobros adicionales de una reserva y si suman a los ingresos
 const TIPOS={'Entrada temprana (early check-in)':'si','Salida tardía (late check-out)':'si','Huésped adicional':'si','Noche adicional':'si','Garantía retenida':'no','Tarifa de limpieza':'no','Cobro por cuenta de terceros':'no'};
-const validCob=d=>(d.reservaPct===undefined||(Number.isFinite(d.reservaPct)&&d.reservaPct>=0&&d.reservaPct<=100))&&(d.ajustesIR===undefined||(Array.isArray(d.ajustesIR)&&d.ajustesIR.every(a=>isId(a.prop)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(a.per)&&Number.isFinite(a.monto)&&a.monto>=0)))&&[...(Array.isArray(d.ing)?d.ing:[]),...(Array.isArray(d.cargos)?d.cargos:[])].every(x=>x&&(x.fecha_orig===undefined||isDate(x.fecha_orig))&&(x.sin_ir===undefined||typeof x.sin_ir==='boolean'))&&(d.marcas===undefined||(Array.isArray(d.marcas)&&d.marcas.every(x=>isId(x.id)&&typeof x.nombre==='string')))
+const validCob=d=>(d.reservaPct===undefined||(Number.isFinite(d.reservaPct)&&d.reservaPct>=0&&d.reservaPct<=100))&&(d.ajustesIR===undefined||(Array.isArray(d.ajustesIR)&&d.ajustesIR.every(a=>isId(a.prop)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(a.per)&&Number.isFinite(a.monto)&&a.monto>=0)))&&[...(Array.isArray(d.ing)?d.ing:[]),...(Array.isArray(d.cargos)?d.cargos:[])].every(x=>x&&(x.fecha_orig===undefined||isDate(x.fecha_orig))&&(x.sin_ir===undefined||typeof x.sin_ir==='boolean')&&(x.ext_de===undefined||isId(x.ext_de)))&&(d.marcas===undefined||(Array.isArray(d.marcas)&&d.marcas.every(x=>isId(x.id)&&typeof x.nombre==='string')))
  &&(d.cargos===undefined||(Array.isArray(d.cargos)&&d.cargos.every(x=>isId(x.id)&&isId(x.ingreso_id)&&typeof x.concepto==='string'&&typeof x.medio==='string'&&['airbnb','directo'].includes(x.canal)&&typeof x.computa==='boolean'&&isDate(x.fecha)&&Number.isFinite(x.monto)&&x.monto>=0)))
  &&(d.inventario===undefined||(Array.isArray(d.inventario)&&d.inventario.every(x=>x&&(!x.marca_id||isId(x.marca_id)))));
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 // Devuelve el nombre ya existente o agrega el nuevo
 function addC(d,k,n){n=String(n).trim();if(!n)return'';const f=d.conceptos[k].find(c=>norm(c)===norm(n));if(f)return f;d.conceptos[k].push(n);return n}
 // Adapta registros anteriores sin eliminar ninguno
-function migrate(d){const v1=!d.conceptos;d.baseIR='total';if(d.reservaPct===undefined)d.reservaPct=5;d.ajustesIR=d.ajustesIR||[];
+function migrate(d){const v1=!d.conceptos;d.ing.forEach(x=>{if(x.ext_de&&!d.ing.some(i=>i.id===x.ext_de&&!i.ext_de))delete x.ext_de});d.baseIR='total';if(d.reservaPct===undefined)d.reservaPct=5;d.ajustesIR=d.ajustesIR||[];
  // Limpieza y garantía dejan de ofrecerse como ingreso principal si nadie las usa
  if(!d.cargos&&d.conceptos)d.conceptos.ingreso=d.conceptos.ingreso.filter(c=>!['Limpieza cobrada al huésped','Garantía retenida'].includes(c)||d.ing.some(x=>x.concepto===c));
  d.cargos=(d.cargos||[]).filter(c=>d.ing.some(i=>i.id===c.ingreso_id));d.marcas=d.marcas||semilla();d.fichas=d.fichas||[];d.inventario=d.inventario||[];d.conceptos=d.conceptos||copyBase();
@@ -196,30 +196,34 @@ function data(){const p=$('fp').value,g=norm($('fg').value),mine=x=>p==='all'||x
  const mias=db.ing.filter(x=>mine(x)&&(!g||norm(x.huesped).includes(g))),m=new Map(mias.map(x=>[x.id,x]));
  const cs=db.cargos.filter(c=>m.has(c.ingreso_id)).map(c=>{const r=m.get(c.ingreso_id);return{...c,prop:r.prop,huesped:r.huesped,sin_ir:r.sin_ir}});
  const base=mias.filter(x=>inPeriod(x.fecha)),extra=cs.filter(c=>c.computa&&inPeriod(c.fecha)),excl=cs.filter(c=>!c.computa&&inPeriod(c.fecha));
- const res=mias.filter(r=>inPeriod(r.fecha)||cs.some(c=>c.ingreso_id===r.id&&inPeriod(c.fecha)));
+ // Una reserva se muestra con todos sus tramos (estadía inicial + extensiones) si alguno cae en el periodo
+ const enP=new Set();mias.forEach(x=>{if(inPeriod(x.fecha))enP.add(x.ext_de||x.id)});cs.forEach(c=>{if(inPeriod(c.fecha)){const r=m.get(c.ingreso_id);enP.add(r.ext_de||r.id)}});
+ const res=mias.filter(r=>!r.ext_de&&enP.has(r.id));
  // ing = solo lo que cuenta como ingreso (tarifa base + adicionales que suman)
  return{g,base,extra,excl,res,ing:[...base,...extra],egr:g?[]:db.egr.filter(x=>mine(x)&&inPeriod(x.periodo))}}
 function reservas(list){if(!list.length)return'<p class="note">Sin registros en este filtro.</p>';
- const can=c=>c==='airbnb'?'Airbnb':'Fuera de plataforma';
- return list.map(r=>{const cs=db.cargos.filter(c=>c.ingreso_id===r.id).sort((a,b)=>a.fecha.localeCompare(b.fecha)),si=cs.filter(c=>c.computa),no=cs.filter(c=>!c.computa);
- const linea=c=>`${''}<div class="row"><div>${esc(c.concepto)}<small>${can(c.canal)}${c.medio?' · '+esc(c.medio):''} · ${fd(c.fecha)}${inPeriod(c.fecha)?'':' · fuera del periodo filtrado'}${c.nota?' · '+esc(c.nota):''}</small></div><div><div class="amt${c.computa?'':' fuera'}">${S(c.monto)}</div><div class="acts"><button data-ce="${c.id}">Editar</button><button class="del" data-cd="${c.id}">Borrar</button></div></div></div>${botonesMes(c,'c')}`;
- const tot=r2(r.monto+sum(si)),ir=sum(irReservas([r,...si.map(c=>({...c,prop:r.prop,sin_ir:r.sin_ir}))]));
- const afecta=!r.sin_ir&&[r,...si].some(c=>c.fecha.slice(0,7)>=IR_DESDE);
- return`<article class="res"><b>${esc(r.huesped)}</b><small>${esc(pname(r.prop))}${r.desde?` · Estadía ${fd(r.desde)}${r.hasta?' a '+fd(r.hasta):''}`:''}${r.nota?' · '+esc(r.nota):''}</small>
- <div class="row"><div>${esc(r.concepto)} <em>(base)</em><small>${can(r.canal)}${r.medio?' · '+esc(r.medio):''} · ${fd(r.fecha)}${inPeriod(r.fecha)?'':' · fuera del periodo filtrado'}</small></div><div class="amt">${S(r.monto)}</div></div>
- ${botonesMes(r,'i')}
- ${textoDevengo(r)}
+ const can=c=>c==='airbnb'?'Airbnb':'Fuera de plataforma',enP=x=>inPeriod(x.fecha);
+ return list.map(r=>{const exts=db.ing.filter(e=>e.ext_de===r.id).sort((a,b)=>(a.desde||a.fecha).localeCompare(b.desde||b.fecha)),tramos=[r,...exts];
+ const cs=db.cargos.filter(c=>c.ingreso_id===r.id).sort((a,b)=>a.fecha.localeCompare(b.fecha)),si=cs.filter(c=>c.computa),no=cs.filter(c=>!c.computa);
+ const linea=c=>`<div class="row"><div>${esc(c.concepto)}<small>${can(c.canal)}${c.medio?' · '+esc(c.medio):''} · ${fd(c.fecha)}${enP(c)?'':' · fuera del periodo filtrado'}${c.nota?' · '+esc(c.nota):''}</small></div><div><div class="amt${c.computa?'':' fuera'}">${S(c.monto)}</div><div class="acts"><button data-ce="${c.id}">Editar</button><button class="del" data-cd="${c.id}">Borrar</button></div></div></div>${botonesMes(c,'c')}`;
+ const tramo=t=>`<div class="row"><div>${esc(t.concepto)} <em>(${t===r?'base':'extensión'})</em><small>${t.desde?`Estadía ${fd(t.desde)}${t.hasta?' a '+fd(t.hasta):''} · `:''}${can(t.canal)}${t.medio?' · '+esc(t.medio):''} · Cobro ${fd(t.fecha)}${enP(t)?'':' · fuera del periodo filtrado'}${t.sin_ir?' · sin IR':''}${t!==r&&t.nota?' · '+esc(t.nota):''}</small></div><div><div class="amt">${S(t.monto)}</div>${t===r?'':`<div class="acts"><button data-ed="i:${t.id}">Editar</button><button class="del" data-rm="i:${t.id}">Borrar</button></div>`}</div></div>${botonesMes(t,'i')}${textoDevengo(t)}`;
+ const tP=tramos.filter(enP),siP=si.filter(enP),totAll=r2(sum(tramos)+sum(si)),totP=r2(sum(tP)+sum(siP)),ir=sum(irReservas([...tP,...siP.map(c=>({...c,prop:r.prop,sin_ir:r.sin_ir}))]));
+ const afecta=[...tP,...siP].some(x=>!x.sin_ir&&x.fecha.slice(0,7)>=IR_DESDE),todoSin=tP.length&&tP.every(x=>x.sin_ir);
+ return`<article class="res"><b>${esc(r.huesped)}</b><small>${esc(pname(r.prop))}${r.nota?' · '+esc(r.nota):''}</small>
+ ${tramo(r)}
+ ${exts.length?`<h4>Extensiones de estadía</h4>${exts.map(tramo).join('')}`:''}
  ${si.length?`<h4>Adicionales que suman</h4>${si.map(linea).join('')}`:''}
- <div class="row total"><b>Ingreso total de la reserva</b><div class="amt">${S(tot)}</div></div>
- ${afecta?`<div class="row"><div>IR 5% (redondeado)<small>Renta de 1ra categoría (desde 2026)${db.baseIR==='airbnb'?' · simulación solo Airbnb':''}</small></div><div class="amt">− ${S(ir)}</div></div>`:`<div class="row"><div><small>${r.sin_ir?'Marcado sin IR: no calcula impuesto a la renta':'Periodo anterior a 2026: sin IR en la app'}</small></div></div>`}
- <div class="row total"><b>Ingreso neto de la reserva</b><div class="amt">${S(r2(tot-ir))}</div></div>
+ <div class="row total"><b>${exts.length?'Total consolidado de la permanencia':'Ingreso total de la reserva'}</b><div class="amt">${S(totAll)}</div></div>
+ ${totP!==totAll?`<div class="row"><b>Del periodo filtrado</b><div class="amt">${S(totP)}</div></div>`:''}
+ ${afecta?`<div class="row"><div>IR 5% (redondeado)<small>Renta de 1ra categoría (desde 2026)</small></div><div class="amt">− ${S(ir)}</div></div>`:`<div class="row"><div><small>${todoSin?'Marcado sin IR: no calcula impuesto a la renta':'Sin IR en este periodo (antes de 2026 o sin cobros)'}</small></div></div>`}
+ <div class="row total"><b>${totP!==totAll?'Ingreso neto del periodo':'Ingreso neto de la reserva'}</b><div class="amt">${S(r2(totP-ir))}</div></div>
  ${no.length?`<div class="excl"><h4>No son ingreso (no suman): ${S(sum(no))}</h4>${no.map(linea).join('')}</div>`:''}
- <div class="actions"><button class="pri" data-cn="${r.id}">+ Cobro adicional</button><button data-ed="i:${r.id}">Editar reserva</button><button class="del" data-rm="i:${r.id}">Borrar</button></div></article>`}).join('')}
+ <div class="actions"><button class="pri" data-ex="${r.id}">+ Extensión de Estadía</button><button data-cn="${r.id}">+ Cobro adicional</button><button data-ed="i:${r.id}">Editar reserva</button><button class="del" data-rm="i:${r.id}">Borrar</button></div></article>`}).join('')}
 // IR: 5% sobre lo cobrado, calculado por inmueble y mes
 // IR 5%: se calcula por reserva (y mes de cobro) y se redondea a soles enteros: 0.50 sube, 0.49 baja
 const IR_DESDE='2026-01';// antes de 2026 la app no clasifica ni estima IR de 1ra categoría
 const irEntero=base=>Math.round(Math.round(base*100)*5/10000);
-function irCalc(ing){const m=new Map();ing.forEach(x=>{if(x.sin_ir||x.fecha.slice(0,7)<IR_DESDE||(db.baseIR==='airbnb'&&x.canal!=='airbnb'))return;const res=x.ingreso_id||x.id,per=x.fecha.slice(0,7),k=res+'|'+per,g=m.get(k)||{res,per,prop:x.prop,base:0};g.base=r2(g.base+x.monto);m.set(k,g)});
+function irCalc(ing){const m=new Map();ing.forEach(x=>{if(x.sin_ir||x.fecha.slice(0,7)<IR_DESDE||(db.baseIR==='airbnb'&&x.canal!=='airbnb'))return;const res=x.ext_de||x.ingreso_id||x.id,per=x.fecha.slice(0,7),k=res+'|'+per,g=m.get(k)||{res,per,prop:x.prop,base:0};g.base=r2(g.base+x.monto);m.set(k,g)});
  return[...m.values()].map(g=>({...g,monto:irEntero(g.base)}))}
 const ajuste=(prop,p)=>db.baseIR==='total'?db.ajustesIR.find(a=>a.prop===prop&&a.per===p):undefined;
 const todosIngresos=()=>{const m=new Map(db.ing.map(r=>[r.id,r]));return[...db.ing,...db.cargos.filter(c=>c.computa&&m.has(c.ingreso_id)).map(c=>({...c,prop:m.get(c.ingreso_id).prop,sin_ir:m.get(c.ingreso_id).sin_ir}))]};
@@ -303,9 +307,12 @@ const propF=v=>({n:'prop',l:'Alojamiento',o:db.props.map(p=>[p.id,p.nombre]),v})
 const montoF=v=>({n:'monto',l:'Monto (S/)',v:v??'',x:'inputmode="decimal" required'});
 function put(arr,old,o){if(old)Object.assign(old,o);else db[arr].push({id:uid(),...o})}
 const nuevoF={n:'nuevo',l:'+ Agregar nuevo concepto (opcional)',v:'',x:'placeholder="Escríbelo si no está en la lista"'};
-function formI(x){open_(x?'Editar reserva / ingreso':'Nueva reserva / ingreso',[propF(x?.prop||curProp()),{n:'canal',l:'Canal',o:[['airbnb','Airbnb'],['directo','Fuera de plataforma']],v:x?.canal},{n:'concepto',l:'Concepto de ingreso',o:db.conceptos.ingreso.map(c=>[c,c]),v:x?.concepto},nuevoF,{n:'fecha',l:'Fecha de cobro',t:'date',v:x?.fecha||today(),x:'required'},montoF(x?.monto),{n:'huesped',l:'Huésped (opcional)',v:x?.huesped||'',x:'list="guests" placeholder="Huésped sin registrar"'},{n:'desde',l:'Inicio de estadía (opcional)',t:'date',v:x?.desde||''},{n:'hasta',l:'Fin de estadía (opcional)',t:'date',v:x?.hasta||''},{n:'medio',l:'Medio de pago (opcional)',v:x?.medio||'',x:'placeholder="Transferencia, efectivo, Yape…"'},{n:'nota',l:'Nota',v:x?.nota||''},{n:'sir',l:'Impuesto a la renta (5%)',o:[['no','Sí, calcula IR'],['si','No calcula IR']],v:x?.sin_ir?'si':'no'},{n:'mas',l:'Después de guardar',o:[['no','Solo guardar'],['si','Agregar un cobro adicional a esta reserva']]}],f=>{
+function formI(x,padre){const raiz=padre||(x?.ext_de&&db.ing.find(i=>i.id===x.ext_de)),ext=!!raiz;
+ const prev=raiz?[raiz,...db.ing.filter(e=>e.ext_de===raiz.id&&e!==x)]:[],ult=prev.map(t=>t.hasta).filter(Boolean).sort().at(-1)||'';
+ open_(ext?(x?'Editar extensión · ':'Extensión de estadía · ')+raiz.huesped:x?'Editar reserva / ingreso':'Nueva reserva / ingreso',[...(ext?[]:[propF(x?.prop||curProp())]),{n:'canal',l:'Canal',o:[['airbnb','Airbnb'],['directo','Fuera de plataforma']],v:x?.canal||raiz?.canal},{n:'concepto',l:'Concepto de ingreso',o:db.conceptos.ingreso.map(c=>[c,c]),v:x?.concepto||raiz?.concepto},nuevoF,{n:'fecha',l:'Fecha de cobro',t:'date',v:x?.fecha||(ext&&ult)||today(),x:'required'},montoF(x?.monto),...(ext?[]:[{n:'huesped',l:'Huésped (opcional)',v:x?.huesped||'',x:'list="guests" placeholder="Huésped sin registrar"'}]),{n:'desde',l:ext?'Inicio de la extensión':'Inicio de estadía (opcional)',t:'date',v:x?.desde||(ext&&ult)||'',x:ext?'required':''},{n:'hasta',l:ext?'Fin de la extensión (día de salida)':'Fin de estadía (opcional)',t:'date',v:x?.hasta||'',x:ext?'required':''},{n:'medio',l:'Medio de pago (opcional)',v:x?.medio||'',x:'placeholder="Transferencia, efectivo, Yape…"'},{n:'nota',l:'Nota',v:x?.nota||''},{n:'sir',l:'Impuesto a la renta (5%)',o:[['no','Sí, calcula IR'],['si','No calcula IR']],v:x?.sin_ir?'si':'no'},...(ext?[]:[{n:'mas',l:'Después de guardar',o:[['no','Solo guardar'],['si','Agregar un cobro adicional a esta reserva']]}])],f=>{
  const m=money(f.monto);if(m===null)return'Escribe un monto válido, por ejemplo 350.50';if(!isDate(f.fecha))return'Indica la fecha de cobro';if(f.desde&&f.hasta&&f.hasta<f.desde)return'El fin de estadía es anterior al inicio';
- const{nuevo,mas,sir,...r}=f;put('ing',x,{...r,sin_ir:sir==='si',concepto:addC(db,'ingreso',nuevo)||f.concepto,monto:m,huesped:f.huesped.trim()||'Huésped sin registrar'});tab='ing';showPeriod(f.fecha,f.prop,!!x);if(mas==='si'){const id=(x||db.ing[db.ing.length-1]).id;luego=()=>formCargo(id)}})}
+ if(ext){if(!f.desde||!f.hasta)return'Indica el inicio y el fin de la extensión';if(f.hasta<=f.desde)return'El fin de la extensión debe ser posterior al inicio';const cruza=prev.find(t=>t.desde&&t.hasta&&f.desde<t.hasta&&t.desde<f.hasta);if(cruza)return`Las fechas se cruzan con otro tramo (${fd(cruza.desde)} a ${fd(cruza.hasta)}). Una noche no puede contarse dos veces.`}
+ const{nuevo,mas,sir,...r}=f;put('ing',x,{...r,...(ext?{prop:raiz.prop,huesped:raiz.huesped,ext_de:raiz.id}:{huesped:f.huesped.trim()||'Huésped sin registrar'}),sin_ir:sir==='si',concepto:addC(db,'ingreso',nuevo)||f.concepto,monto:m});if(x&&!x.ext_de)db.ing.forEach(e=>{if(e.ext_de===x.id){e.prop=x.prop;e.huesped=x.huesped}});tab='ing';showPeriod(f.fecha,ext?raiz.prop:f.prop,!!x);if(mas==='si'){const id=(x||db.ing[db.ing.length-1]).id;luego=()=>formCargo(id)}})}
 function formE(x,bloque){const list=Object.keys(BLOQUE).flatMap(k=>db.conceptos[k].map(c=>[k+'|'+c,BLOQUE[k]+' · '+c]));
  const sel=x?x.cat+'|'+x.concepto:bloque?bloque+'|'+db.conceptos[bloque][0]:undefined;
  open_(x?'Editar egreso':'Nuevo egreso',[propF(x?.prop||curProp()),{n:'tipo',l:'Concepto',o:list,v:sel},nuevoF,{n:'bloque',l:'Bloque del concepto nuevo',o:Object.entries(BLOQUE),v:x?.cat||bloque||'fijo'},{n:'periodo',l:'Periodo',t:'month',v:x?.periodo||today().slice(0,7),x:'required placeholder="AAAA-MM"'},montoF(x?.monto),{n:'nota',l:'Nota',v:x?.nota||''}],f=>{
@@ -507,7 +514,7 @@ const tot=l=>{const o={per:''};BK.forEach(k=>o[k]=r2(l.reduce((t,x)=>t+(x[k]||0)
 function repFilas(){const p=$('fp').value,props=db.props.filter(x=>p==='all'||x.id===p),ids=new Set(props.map(x=>x.id)),M=new Map();
  const g=k=>{if(!M.has(k)){const o={per:k};BK.forEach(b=>o[b]=0);M.set(k,o)}return M.get(k)},add=(o,k,v)=>{o[k]=r2(o[k]+v)};
  const mias=db.ing.filter(r=>ids.has(r.prop));
- mias.forEach(r=>{devengoReserva(r).forEach(x=>{const m=g(x.per);add(m,'a',x.a);add(m,'d',x.d);m.noches+=x.noches});g((isDate(r.desde||'')?r.desde:r.fecha).slice(0,7)).res++});
+ mias.forEach(r=>{devengoReserva(r).forEach(x=>{const m=g(x.per);add(m,'a',x.a);add(m,'d',x.d);m.noches+=x.noches});if(!r.ext_de)g((isDate(r.desde||'')?r.desde:r.fecha).slice(0,7)).res++});
  const todos=todosIngresos().filter(x=>ids.has(x.prop));todos.forEach(x=>add(g(x.fecha.slice(0,7)),'cob',x.monto));
  irRows(todos).forEach(x=>add(g(x.per),'cobIR',x.monto));
  if(db.baseIR==='total'){const con=new Set(irCalc(todosIngresos()).map(x=>x.per+'|'+x.prop));db.ajustesIR.filter(a=>ids.has(a.prop)&&!con.has(a.per+'|'+a.prop)).forEach(a=>{const m=g(a.per);add(m,'ir',a.monto);add(m,'cobIR',a.monto)})}
@@ -577,6 +584,7 @@ $('editP').onclick=()=>{const p=db.props.find(p=>p.id===$('fp').value);if(!p){sa
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  const D=b.dataset;
  if(D.cn)formCargo(D.cn);
+ if(D.ex){const r=db.ing.find(v=>v.id===D.ex);if(r)formI(null,r)}
  if(D.ce){const c=db.cargos.find(v=>v.id===D.ce);formCargo(c.ingreso_id,c)}
  if(D.cd){const c=db.cargos.find(v=>v.id===D.cd);open_('¿Borrar el cobro '+c.concepto+' de '+S(c.monto)+'?',[],()=>{db.cargos=db.cargos.filter(v=>v!==c)},'Borrar')}
  if(b.id==='marcas')abreMarcas();
@@ -594,7 +602,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.dataset.t){tab=b.dataset.t;render()}
  
  const ref=b.dataset.ed||b.dataset.rm;if(!ref)return;const[ty,id]=ref.split(':'),arr=ty==='i'?'ing':'egr',x=db[arr].find(v=>v.id===id);
- if(b.dataset.ed)(ty==='i'?formI:formE)(x);else open_('¿Borrar registro de '+S(x.monto)+(ty==='i'&&db.cargos.some(c=>c.ingreso_id===x.id)?' y sus cobros adicionales':'')+'?',[],()=>{db[arr]=db[arr].filter(v=>v!==x);if(ty==='i')db.cargos=db.cargos.filter(c=>c.ingreso_id!==x.id)},'Borrar')});
+ if(b.dataset.ed)(ty==='i'?formI:formE)(x);else{const nx=ty==='i'?db.ing.filter(e=>e.ext_de===x.id).length:0,ids=ty==='i'?[x.id,...db.ing.filter(e=>e.ext_de===x.id).map(e=>e.id)]:[];open_('¿Borrar registro de '+S(x.monto)+(nx?` y sus ${nx} extensiones`:'')+(ty==='i'&&db.cargos.some(c=>ids.includes(c.ingreso_id))?' y sus cobros adicionales':'')+'?',[],()=>{if(ty==='i'){db.ing=db.ing.filter(v=>!ids.includes(v.id));db.cargos=db.cargos.filter(c=>!ids.includes(c.ingreso_id))}else db.egr=db.egr.filter(v=>v!==x)},'Borrar')}});
 ['fp','fy','fm'].forEach(i=>$(i).onchange=render);$('fg').oninput=render;
 let dl=null;try{window.claude?.use('downloads').then(d=>dl=d)}catch(e){}
 async function download(name,text,type){try{if(dl)await dl.save({filename:name,data:text});else if(window.claude){say('La descarga no está disponible aquí. Usa "Copiar respaldo".');return false}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove()}return true}catch(e){say('No se completó la descarga');return false}}
