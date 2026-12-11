@@ -246,12 +246,13 @@ function nochesPorMes(r){const m=new Map();if(!isDate(r.desde||'')||!isDate(r.ha
 function reparte(monto,pesos){const N=pesos.reduce((a,p)=>a+p[1],0),c=Math.round(monto*100);let ac=0,prev=0;return pesos.map(([k,n])=>{ac+=n;const h=Math.round(c*ac/N),v=(h-prev)/100;prev=h;return[k,v,n]})}
 // Devengado por huésped: tarifa promedio = (estadía principal + extensiones) / noches totales (la salida no cuenta);
 // ingreso del mes = tarifa promedio x noches de ese mes. Los adicionales se imputan en su propia fecha.
+const PAGO_EST='Pago adicional de la estadía';// pagos de la misma estadía (p. ej. Airbnb en varias transferencias): se prorratean con la estadía
 function devengoReserva(r,soloEstadia){const tr=[r,...db.ing.filter(e=>e.ext_de===r.id)],pool=new Map(),fuera=[],out=new Map();
  const fila=k=>{if(!out.has(k))out.set(k,{per:k,prop:r.prop,res:r.id,noches:0,a:0,d:0,ir:0,sin:false});return out.get(k)},campo=c=>c==='airbnb'?'a':'d';
- const conFechas=tr.filter(t=>{const n=nochesPorMes(t);if(n.size){n.forEach((v,k)=>pool.set(k,(pool.get(k)||0)+v));return true}fuera.push(t);return false}),pesos=[...pool];
- if(pesos.length){pesos.forEach(([k,n])=>fila(k).noches=n);for(const canal of['airbnb','directo'])reparte(sum(conFechas.filter(t=>t.canal===canal)),pesos).forEach(([k,v])=>{const o=fila(k);o[campo(canal)]=r2(o[campo(canal)]+v)})}
+ const cs=db.cargos.filter(c=>c.ingreso_id===r.id&&c.computa),conFechas=tr.filter(t=>{const n=nochesPorMes(t);if(n.size){n.forEach((v,k)=>pool.set(k,(pool.get(k)||0)+v));return true}fuera.push(t);return false}),pesos=[...pool],pagos=pesos.length?cs.filter(c=>c.concepto===PAGO_EST):[];
+ if(pesos.length){pesos.forEach(([k,n])=>fila(k).noches=n);for(const canal of['airbnb','directo'])reparte(r2(sum(conFechas.filter(t=>t.canal===canal))+sum(pagos.filter(c=>c.canal===canal))),pesos).forEach(([k,v])=>{const o=fila(k);o[campo(canal)]=r2(o[campo(canal)]+v)})}
  fuera.forEach(t=>{const o=fila((r.desde&&t===r?r.desde:t.fecha).slice(0,7));o.sin=true;o[campo(t.canal)]=r2(o[campo(t.canal)]+t.monto)});
- if(!soloEstadia)db.cargos.filter(c=>c.ingreso_id===r.id&&c.computa).forEach(c=>{const o=fila(c.fecha.slice(0,7));o[campo(c.canal)]=r2(o[campo(c.canal)]+c.monto)});
+ if(!soloEstadia)cs.filter(c=>!pagos.includes(c)).forEach(c=>{const o=fila(c.fecha.slice(0,7));o[campo(c.canal)]=r2(o[campo(c.canal)]+c.monto)});
  return[...out.values()].sort((a,b)=>a.per.localeCompare(b.per))}
 function devengado(){const p=$('fp').value,g=norm($('fg').value);return db.ing.filter(r=>!r.ext_de&&(p==='all'||r.prop===p)&&(!g||norm(r.huesped).includes(g))).flatMap(devengoReserva).filter(x=>inPeriod(x.per)).concat([...irRows(data().ing),...irSueltos()].map(a=>({per:a.per,prop:a.prop,res:null,noches:0,a:0,d:0,ir:a.monto,sin:false})))}
 function utilidad(dv,egr){const s=(l,k)=>r2(l.reduce((t,x)=>t+x[k],0)),a=s(dv,'a'),d=s(dv,'d'),fi=sum(egr.filter(x=>x.cat==='fijo')),va=sum(egr.filter(x=>x.cat==='variable')),tr=sum(egr.filter(x=>x.cat==='tributo')),ir=s(dv,'ir'),i=r2(a+d),antes=r2(i-fi-va-tr);
